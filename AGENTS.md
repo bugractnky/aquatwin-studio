@@ -24,6 +24,7 @@ These instructions cover the entire repository. The user's explicit current requ
 - Telemetry/event ingestion and monitoring are implemented (M4); read `docs/TELEMETRY_CONTRACT.md`. Simulated plan replay/offline outbox, revisioned quality/calibration and local-coordinate API IDW are implemented; read docs/SIMULATOR.md, docs/QUALITY.md and docs/API_ANALYSIS.md. Real hardware integration, motor commands and surveyed GNSS/bathymetry remain absent.
 - Persistent sampling plans and separate operator sessions are implemented (M3). Read `docs/MISSION_PLANNING.md` before planning/auth changes.
 - Pre-hardware work M5/M6 and local-data M7 is implemented; setup/CI uses docs/TEAM_SETUP.md. Check docs/VALIDATION_PRE_HARDWARE.md for actual local/CI evidence. Physical thresholds, real coordinate transform and M8 require hardware/survey evidence. Do not start unrelated roadmap work automatically.
+- The 2026-12-13 proposal review confirms GP comparison, model uncertainty and adaptive sampling are required research goals, not optional extras. The separate pre-hardware research workspace is specified in docs/RESEARCH_API.md; fresh evidence and remaining field/operations work are in docs/VALIDATION_RESEARCH.md. WGS84 ENU with an explicit origin is a mathematical transform, not surveyed pond geometry. Model intervals are not field-calibrated confidence.
 
 ## Preserve these contracts
 

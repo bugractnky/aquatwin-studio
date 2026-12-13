@@ -15,6 +15,7 @@ from .telemetry import router as telemetry_router
 from .simulation import router as simulation_router
 from .quality import router as quality_router
 from .analysis import router as analysis_router
+from .research import router as research_router
 
 @asynccontextmanager
 async def lifespan(app):
@@ -32,6 +33,7 @@ app.include_router(telemetry_router)
 app.include_router(simulation_router)
 app.include_router(quality_router)
 app.include_router(analysis_router)
+app.include_router(research_router)
 
 
 @app.get('/api/v1/health')

@@ -14,6 +14,7 @@ import MissionPlan from "./MissionPlan.jsx";
 import TelemetryPanel from "./TelemetryPanel.jsx";
 import QualityReview from "./QualityReview.jsx";
 import AnalysisPanel from "./AnalysisPanel.jsx";
+import ResearchPanel from "./ResearchPanel.jsx";
 const Twin = lazy(() => import("./Twin.jsx"));
 
 function usePolledData(path, transform) {
@@ -315,6 +316,7 @@ function MissionData({ mission, operator, missions }) {
         </p>
       </section>
       <AnalysisPanel mission={mission} missions={missions} />
+      <ResearchPanel mission={mission} missions={missions} records={records} theme={theme} />
       <RecordsTable
         records={records}
         filters={filters}

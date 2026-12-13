@@ -12,4 +12,8 @@ UI 11×11 destekli tahmin ızgarası, bir sorgu noktası, Cividis renk ölçeği
 
 Doğrulama: bir istasyonun bütün gözlemleri dışarıda bırakılarak kalan istasyonlardan tahmin üretilir. Yeterli destek varsa RMSE ve değerlendirilen/toplam sayısı raporlanır; yeterli yoksa null. Bu leave-one-station-out, bağımsız tarih/saha testi değildir. Yarıçap destek maskesi ve yakınlık istatistiksel güven aralığı veya GP varyansı değildir. Kalibrasyon bağlantısı olmayan valid değerler kalibre edilmiş sayılmaz.
 
-Donanıma/veriye bağlı kalanlar: gerçek kıyı/batimetri, doğrulanmış koordinat dönüşümü, fiziksel derinlik ağırlığı, sensör eşikleri ve bağımsız saha doğrulaması. GP/Kriging bu teslimin parçası değildir.
+Donanıma/veriye bağlı kalanlar: gerçek kıyı/batimetri, saha doğruluğu değerlendirilmiş koordinat dönüşümü, fiziksel derinlik ağırlığı, sensör eşikleri ve bağımsız saha doğrulaması. Bu eski IDW uç noktası GP/Kriging uygulamaz.
+
+## Donanım öncesi araştırma alanı
+
+Yukarıdaki `POST /analysis` sözleşmesi IDW olarak korunur. Ayrı araştırma alanının GP karşılaştırması, koşullu model belirsizliği, çok görevli UTC zaman dilimleri ve sonraki örnekleme adayları [RESEARCH_API.md](RESEARCH_API.md) içinde tanımlanır. Bu alan eski demo state'ini kullanmaz; API'ye kaydedilmiş `simulated` veya `device` verileri açık seçilir. Araştırma alanının GNSS dönüşümü açık kullanıcı orijinli WGS84 yerel teğet düzlemidir; gerçek gölet sınırı veya batimetri üretmez.

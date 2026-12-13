@@ -1,6 +1,6 @@
 # AquaTwin ortak yazılım planı ve AI devir rehberi
 
-Son içerik incelemesi: 2026-11-26. Dil: Türkçe. Bu belge yeni bir ekip üyesinin veya AI yardımcısının mevcut sistemi anlaması ve aynı plan üzerinden devam etmesi içindir.
+Son içerik incelemesi: 2026-12-13. Dil: Türkçe. Bu belge yeni bir ekip üyesinin veya AI yardımcısının mevcut sistemi anlaması ve aynı plan üzerinden devam etmesi içindir.
 
 **Önce kökteki [AGENTS.md](../AGENTS.md) okunur; ardından bu belge tamamlanır.** Bu rehberdeki gelecek işler, kullanıcı ayrıca istemedikçe kendiliğinden uygulanacak bir görev listesi değildir. Kullanıcının güncel isteğini bu planla birlikte değerlendir.
 
@@ -31,6 +31,7 @@ Repo: https://github.com/bugractnky/aquatwin-studio
 | Harici simülatör ve kalıcı gönderim kuyruğu | Uygulandı | `backend/simulate_mission.py`, `backend/outbox.py`, [SIMULATOR.md](SIMULATOR.md) |
 | Gerçek gölet haritası, batimetri ve GNSS dönüşümü | Uygulanmadı | Mevcut geometri şematik |
 | API yerel koordinat IDW/profil/karşılaştırma | Uygulandı | `backend/app/analysis.py`, `src/AnalysisPanel.jsx`; GP/Kriging yok |
+| Donanım öncesi IDW/GP araştırma ve tarihsel 2D/3D | Eklendi; güncel yerel kanıt ayrı belgede | `backend/app/research.py`, `src/ResearchPanel.jsx`, [araştırma doğrulaması](VALIDATION_RESEARCH.md); koşullu model belirsizliği saha güveni değildir |
 | İnternet yayını ve çok kullanıcılı yetkilendirme | Uygulanmadı | Yerel geliştirme sistemi |
 | Ekip kurulumu ve CI | Eklendi; kanıtı doğrulama belgesinden kontrol et | `scripts/setup.py`, `scripts/verify.py`, `.github/workflows/validate.yml` |
 
@@ -226,9 +227,13 @@ Bitiş ölçütü: aynı veri/ayar/sürüm aynı sonucu üretir; GNSS-only ölç
 
 Bitiş ölçütü: gerçek ölçüm gerçek sensör kimliği/kalibrasyon bilgisiyle izlenebilir; fiziksel komutlar yalnız doğrulanmış protokolle yürür. Donanım testleri yapılmadan saha başarımı yazılmaz.
 
-### M9 — İleri analiz ve paylaşılabilir işletim — İLERİ HEDEF
+### M9 — Proje önerisinin araştırma ve uzun dönem hedefleri
 
-Yeterli veri ve zaman varsa GP/Kriging karşılaştırması, kalibre belirsizlik, operatöre örnekleme önerileri ve geçmiş telemetri replay'i eklenebilir. Manuel bot kapsamı kendiliğinden otonom navigasyona çevrilmez. İnternet yayını ayrıca kullanıcı/cihaz yetkilendirmesi, HTTPS, secret yönetimi, yedekleme ve işletim planı gerektirir; branch merge etmek yayın değildir.
+2026-12-13 tarihinde kullanıcının paylaştığı ESC 491/492 önerisinin 8–9. hedefleri; IDW ile Kriging ve/veya Gaussian Process karşılaştırmasını, belirsizlik tahminini, anomali/değişim incelemesini ve sonraki konum/derinlik önerilerini açıkça içeriyor. Bunlar isteğe bağlıya indirgenmez. Kullanıcının bildirdiği kapsam değişikliği drone yerine bot kullanılmasıdır; henüz hiçbir donanım yoktur.
+
+Donanımdan bağımsız araştırma paketinin sözleşmesi ve gerçek doğrulama sonucu [RESEARCH_API.md](RESEARCH_API.md) ve [VALIDATION_RESEARCH.md](VALIDATION_RESEARCH.md) içinde tutulur. Model varsayımlarına koşullu GP belirsizliği saha verisiyle kalibre edilmiş güven değildir. Sentetik aylık veri fiziksel bir yıllık izleme kaydı değildir. Manuel bot kapsamı kendiliğinden otonom navigasyona çevrilmez.
+
+Gerçek kıyı/batimetri ve konum doğruluğu, sensör eşikleri/kalibrasyonu, uzun dönem saha değerlendirmesi ve internet işletimi ayrıca tamamlanmalıdır. İnternet yayını kullanıcı/cihaz yetkilendirmesi, HTTPS, secret yönetimi, düzenli yedekleme ve geri yükleme planı gerektirir; branch merge etmek yayın değildir.
 
 ## 7. Test ve doğrulama kuralları
 

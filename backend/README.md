@@ -85,10 +85,16 @@ Yerel API ile aynı token ortamda yüklüyken tek seferlik sentetik örnek:
 python backend/send_telemetry.py --mission telemetry-fixture
 ```
 
-Yeni komut çağrısı yeni sentetik oturum oluşturur. Gönderici durunca rapor 15 saniyede gecikmiş, 60 saniyede telemetri yok durumuna geçer. Bu fiziksel bağlantı kanıtı değildir; M5 canlı simülatörü veya offline kuyruk henüz yoktur. Token frontend'e verilmez.
+Yeni komut çağrısı yeni sentetik oturum oluşturur. Gönderici durunca rapor 15 saniyede gecikmiş, 60 saniyede telemetri yok durumuna geçer. Bu fiziksel bağlantı kanıtı değildir. Plan replay'i ve kalıcı outbox ayrı [simülatör rehberinde](../docs/SIMULATOR.md) tanımlanır; bu tek seferlik araç canlı cihaz değildir. Token frontend'e verilmez.
 
 ## Donanım öncesi akış
 
 Plan rezervasyonu ve kalıcı cihaz outbox’ı: [SIMULATOR.md](../docs/SIMULATOR.md). Ölçüm ayrıntısında parametre kalite/kalibrasyon: [QUALITY.md](../docs/QUALITY.md). Görev/zaman/referans kontrollü IDW, profil ve karşılaştırma: [API_ANALYSIS.md](../docs/API_ANALYSIS.md). Yeni migration 004–005 için API’yi yeniden başlatın. Ölçüm v1 değişmez.
 
 Tekrarlanabilir kurulum ve tek komut unit/build/backend/E2E doğrulama: [TEAM_SETUP.md](../docs/TEAM_SETUP.md). API PostgreSQL kalır; SQLite yalnız harici gönderim kuyruğudur. Yerel arayüz valid sayısı ilk ingest kalite beyanıdır; API analizi son parametre review'ını kullanır.
+
+## Donanım öncesi araştırma
+
+`POST /api/v1/research` IDW/GP karşılaştırması, model SD/aralıkları, CV, uyuşmazlık adayları ve beklenen varyans azaltımı önerilerini; `/research/timeline` gözlenen UTC dönemlerini sağlar. Yeni NumPy bağımlılığı kilitli requirements içinde bulunur. Açık orijinle WGS84 yerel metre dönüşümü desteklenir; gerçek kıyı/batimetri uydurulmaz. Ayrıntılar: [RESEARCH_API.md](../docs/RESEARCH_API.md).
+
+`python backend/send_research_fixture.py --months 12` aynı ingest token ile 12 aylık/180 ölçümlük açıkça sentetik veriyi API'ye gönderir. Aynı yıl/aylar tekrarında UUID ve içerik korunur. API'ye yazmadan incelemek için `--generate-only --output .aquatwin/research-fixture.json` kullanın. Bu veri bir saha yılı değildir. Yerel Compose veritabanının yeni arşivini `python scripts/backup.py` ile oluşturun; mevcut arşiv üzerine yazılmaz. Otomatik bir yedekleme takvimi veya internet yayını kurulmaz.
