@@ -1,3 +1,4 @@
+import { trEn } from "./language.js";
 import React, { useEffect, useState } from "react";
 import { planningRequest } from "./planning.js";
 
@@ -68,29 +69,27 @@ export default function OperatorAccess({ operator }) {
     }
   }
   return (
-    <section className="panel operator-access" aria-label="Operatör oturumu">
-      <h2>Görev planlama</h2>
+    <section className="panel operator-access" aria-label={trEn("Operatör oturumu", "Operator session")}>
+      <h2>{trEn("Görev planlama", "Mission planning")}</h2>
       {session.loading ? (
-        <p role="status">Operatör erişimi kontrol ediliyor…</p>
+        <p role="status">{trEn("Operatör erişimi kontrol ediliyor…", "Checking operator access…")}</p>
       ) : session.error ? (
         <p role="alert">{session.error}</p>
       ) : !session.enabled ? (
         <p>
-          Bu sunucuda görev planlama girişi etkin değil. Sunucu yöneticisinin
-          operatör erişimini ayarlaması gerekiyor. Ölçümleri okumaya devam
-          edebilirsiniz.
+          {trEn("Bu sunucuda görev planlama girişi etkin değil. Sunucu yöneticisinin operatör erişimini ayarlaması gerekiyor. Ölçümleri okumaya devam edebilirsiniz.", "Mission-planning access is not enabled on this server. The server administrator must configure operator access. You can continue reading measurements.")}
         </p>
       ) : session.authenticated ? (
         <div className="plan-actions">
-          <p role="status">Operatör oturumu açık</p>
+          <p role="status">{trEn("Operatör oturumu açık", "Operator signed in")}</p>
           <button className="btn" onClick={logout} disabled={busy}>
-            Oturumu kapat
+            {trEn("Oturumu kapat", "Sign out")}
           </button>
         </div>
       ) : (
         <form className="plan-actions" onSubmit={submit}>
           <label>
-            Operatör parolası
+            {trEn("Operatör parolası", "Operator password")}
             <input
               type="password"
               required
@@ -101,11 +100,10 @@ export default function OperatorAccess({ operator }) {
             />
           </label>
           <button className="btn" disabled={busy}>
-            {busy ? "Giriş yapılıyor…" : "Operatör girişi"}
+            {busy ? trEn("Giriş yapılıyor…", "Signing in…") : trEn("Operatör girişi", "Operator sign in")}
           </button>
           <p>
-            Plan oluşturmak ve düzenlemek için giriş yapın. Cihaz token’ı
-            kullanılmaz.
+            {trEn("Plan oluşturmak ve düzenlemek için giriş yapın. Cihaz token’ı kullanılmaz.", "Sign in to create and edit plans. The device token is not used.")}
           </p>
         </form>
       )}

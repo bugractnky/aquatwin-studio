@@ -1,3 +1,4 @@
+import { trEn, isEnglish } from "./language.js";
 import { useEffect, useRef, useState } from "react";
 import {
   INITIAL_RECORDS,
@@ -28,12 +29,12 @@ export function useMission() {
     [logs, setLogs] = useState(() => [
       {
         id: 0,
-        time: new Date().toLocaleTimeString("tr-TR"),
-        text: saved
+        time: new Date().toLocaleTimeString(trEn("tr-TR", "en-GB")),
+        text: () => saved
           ? saved.mission.completed
-            ? "Tamamlanan demo geri yüklendi; kayıtlar korundu."
-            : "Yerel görev geri yüklendi; güvenli şekilde duraklatıldı."
-          : "Demo hazır. S01 ve S02 için 6 başlangıç ölçümü var.",
+            ? trEn("Tamamlanan demo geri yüklendi; kayıtlar korundu.", "Completed demo restored; records preserved.")
+            : trEn("Yerel görev geri yüklendi; güvenli şekilde duraklatıldı.", "Local mission restored and safely paused.")
+          : trEn("Demo hazır. S01 ve S02 için 6 başlangıç ölçümü var.", "Demo ready. Six initial measurements are available for S01 and S02."),
       },
     ]);
   const state = useRef(mission);
@@ -45,7 +46,7 @@ export function useMission() {
       [
         {
           id: Date.now() + Math.random(),
-          time: new Date().toLocaleTimeString("tr-TR"),
+          time: new Date().toLocaleTimeString(trEn("tr-TR", "en-GB")),
           text,
         },
         ...prev,
@@ -72,11 +73,11 @@ export function useMission() {
       const old = state.current,
         result = advanceMission(old, dt, scenario);
       setState(result.state);
-      if (old.phase !== result.state.phase) log(PHASES[result.state.phase]);
+      if (old.phase !== result.state.phase) log(() => PHASES[result.state.phase]);
       if (result.record) {
         setRecords((prev) => [...prev, result.record]);
-        log(
-          `${result.record.station} · ${result.record.depth} m: ${result.record.quality === "ok" ? "ölçüm kabul edildi" : "kararsız ölçüm, modelden çıkarıldı"}.`,
+        log(() =>
+          (isEnglish() ? `${result.record.station} · ${result.record.depth} m: ${result.record.quality === "ok" ? "measurement accepted" : "unstable measurement, excluded from model"}.` : `${result.record.station} · ${result.record.depth} m: ${result.record.quality === "ok" ? "ölçüm kabul edildi" : "kararsız ölçüm, modelden çıkarıldı"}.`),
         );
       }
       if (result.state.phase === "review" || result.state.completed) {
@@ -96,7 +97,7 @@ export function useMission() {
         setStorageError("");
       } catch {
         setStorageError(
-          "Tarayıcıya kaydedilemiyor. Kayıtları CSV olarak indirin.",
+          trEn("Tarayıcıya kaydedilemiyor. Kayıtları CSV olarak indirin.", "Unable to save in this browser. Download the records as CSV."),
         );
       }
     };
@@ -116,44 +117,44 @@ export function useMission() {
       scenario === "winch"
     )
       return;
-    log(running ? "Demo duraklatıldı." : "Demo sürdürülüyor.");
+    log(() => running ? trEn("Demo duraklatıldı.", "Demo paused.") : trEn("Demo sürdürülüyor.", "Demo resuming."));
     setRunning((v) => !v);
   }
   function changeScenario(value) {
     setScenario(value);
     if (value === "link" || value === "winch") {
       setRunning(false);
-      log(
+      log(() =>
         value === "link"
-          ? "Demo: telemetri bağlantısı kesildi. Son değerler donduruldu."
-          : "Demo: vinç hata durumuna geçti; görev durduruldu.",
+          ? trEn("Demo: telemetri bağlantısı kesildi. Son değerler donduruldu.", "Demo: telemetry connection lost. Last values frozen.")
+          : trEn("Demo: vinç hata durumuna geçti; görev durduruldu.", "Demo: winch fault; mission stopped."),
       );
     } else
-      log(
+      log(() =>
         value === "unstable"
-          ? "Bir sonraki ölçüm kararsız olacak."
-          : "Demo normal duruma getirildi.",
+          ? trEn("Bir sonraki ölçüm kararsız olacak.", "The next measurement will be unstable.")
+          : trEn("Demo normal duruma getirildi.", "Demo returned to normal."),
       );
   }
   function recover() {
     setScenario("normal");
     setLastPacket(Date.now());
-    log(
-      "Demo hata durumu giderildi. Devam etmek için kullanıcı komutu bekleniyor.",
+    log(() =>
+      trEn("Demo hata durumu giderildi. Devam etmek için kullanıcı komutu bekleniyor.", "Demo fault cleared. Waiting for the user to resume."),
     );
   }
   function retry() {
     setState({ ...state.current, phase: "settling", progress: 0 });
     setScenario("normal");
     setRunning(true);
-    log("Aynı derinlikte tekrar ölçüm başlatıldı. Önceki kayıt korunuyor.");
+    log(() => trEn("Aynı derinlikte tekrar ölçüm başlatıldı. Önceki kayıt korunuyor.", "Measurement restarted at the same depth. The previous record is preserved."));
   }
   function reset() {
     setRunning(false);
     setScenario("normal");
     setRecords(INITIAL_RECORDS);
     setState(initialMission());
-    log("Yeni demo başlatıldı. Önceki demo kayıtları sıfırlandı.");
+    log(() => trEn("Yeni demo başlatıldı. Önceki demo kayıtları sıfırlandı.", "New demo started. Previous demo records cleared."));
   }
   function abort() {
     setState({
@@ -164,7 +165,7 @@ export function useMission() {
     });
     setScenario("normal");
     setRunning(true);
-    log("Demo iptal edildi. Sensör toplandıktan sonra görev sonlandırılacak.");
+    log(() => trEn("Demo iptal edildi. Sensör toplandıktan sonra görev sonlandırılacak.", "Demo cancelled. The mission will end after the sensor is retracted."));
   }
   return {
     mission,

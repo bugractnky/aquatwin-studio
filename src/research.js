@@ -1,3 +1,4 @@
+import { trEn, isEnglish } from "./language.js";
 // Research requests contain selected data and settings only; never credentials.
 export const RESEARCH_DEFAULTS = {
   parameter: "temp", reference_id: "research-fixture-v1", start: "", end: "",
@@ -8,19 +9,19 @@ export const RESEARCH_DEFAULTS = {
 
 function numeric(value, name) {
   if (String(value).trim() === "" || !Number.isFinite(Number(value)))
-    throw new Error(`${name}: geçerli bir sayı girin.`);
+    throw new Error((isEnglish() ? `${name}: enter a valid number.` : `${name}: geçerli bir sayı girin.`));
   return Number(value);
 }
 
 export function researchGrid(form) {
-  const xmin = numeric(form.xmin, "Doğu alt sınırı");
-  const xmax = numeric(form.xmax, "Doğu üst sınırı");
-  const ymin = numeric(form.ymin, "Kuzey alt sınırı");
-  const ymax = numeric(form.ymax, "Kuzey üst sınırı");
-  const dmin = numeric(form.dmin, "En sığ derinlik");
-  const dmax = numeric(form.dmax, "En derin derinlik");
+  const xmin = numeric(form.xmin, trEn("Doğu alt sınırı", "East minimum"));
+  const xmax = numeric(form.xmax, trEn("Doğu üst sınırı", "East maximum"));
+  const ymin = numeric(form.ymin, trEn("Kuzey alt sınırı", "North minimum"));
+  const ymax = numeric(form.ymax, trEn("Kuzey üst sınırı", "North maximum"));
+  const dmin = numeric(form.dmin, trEn("En sığ derinlik", "Minimum depth"));
+  const dmax = numeric(form.dmax, trEn("En derin derinlik", "Maximum depth"));
   if (!(xmin < xmax && ymin < ymax && dmin >= 0 && dmin < dmax))
-    throw new Error("Izgara alt sınırları üst sınırlardan küçük, derinlikler sıfır veya pozitif olmalı.");
+    throw new Error(trEn("Izgara alt sınırları üst sınırlardan küçük, derinlikler sıfır veya pozitif olmalı.", "Grid minima must be below maxima, and depths must be zero or positive."));
   const points = [];
   for (let d = 0; d < 3; d++)
     for (let y = 0; y < 7; y++)
@@ -34,30 +35,30 @@ export function researchGrid(form) {
 function time(value, label) {
   if (!value) return null;
   const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) throw new Error(`${label}: geçerli zaman girin.`);
+  if (!Number.isFinite(date.getTime())) throw new Error((isEnglish() ? `${label}: enter a valid time.` : `${label}: geçerli zaman girin.`));
   return date.toISOString();
 }
 
 export function researchSelection(form, missionIds) {
   const mission_ids = [...new Set(missionIds)];
   if (!mission_ids.length || mission_ids.length > 24)
-    throw new Error("Aynı kaynak türünden 1–24 görev seçin.");
+    throw new Error(trEn("Aynı kaynak türünden 1–24 görev seçin.", "Select 1–24 missions of the same source type."));
   const reference_id = form.reference_id.trim();
-  if (!reference_id || reference_id.length > 120) throw new Error("Koordinat referansını girin (en çok 120 karakter).");
-  const start = time(form.start, "Başlangıç"), end = time(form.end, "Bitiş");
-  if (start && end && start > end) throw new Error("Başlangıç zamanı bitişten sonra olamaz.");
+  if (!reference_id || reference_id.length > 120) throw new Error(trEn("Koordinat referansını girin (en çok 120 karakter).", "Enter a coordinate reference (up to 120 characters)."));
+  const start = time(form.start, trEn("Başlangıç", "Start")), end = time(form.end, trEn("Bitiş", "End"));
+  if (start && end && start > end) throw new Error(trEn("Başlangıç zamanı bitişten sonra olamaz.", "The start time cannot be after the end time."));
   const origin = reference_id === "wgs84-enu-v1" ? {
-    latitude: numeric(form.latitude, "Orijin enlemi"),
-    longitude: numeric(form.longitude, "Orijin boylamı"),
+    latitude: numeric(form.latitude, trEn("Orijin enlemi", "Origin latitude")),
+    longitude: numeric(form.longitude, trEn("Orijin boylamı", "Origin longitude")),
   } : null;
   if (origin && (Math.abs(origin.latitude) > 90 || Math.abs(origin.longitude) > 180))
-    throw new Error("Orijin enlemi -90…90, boylamı -180…180 aralığında olmalı.");
+    throw new Error(trEn("Orijin enlemi -90…90, boylamı -180…180 aralığında olmalı.", "Origin latitude must be between -90 and 90, and longitude between -180 and 180."));
   return { mission_ids, parameter: form.parameter, reference_id, start, end, origin };
 }
 
 function microseconds(value) {
   const milliseconds = new Date(value).getTime();
-  if (!Number.isFinite(milliseconds)) throw new Error("Zaman dilimi sınırları geçersiz.");
+  if (!Number.isFinite(milliseconds)) throw new Error(trEn("Zaman dilimi sınırları geçersiz.", "Invalid time period bounds."));
   const fraction = String(value).match(/\.(\d+)(?:Z|[+-]\d\d:\d\d)$/)?.[1] || "";
   return BigInt(milliseconds) * 1000n + BigInt(fraction.padEnd(6, "0").slice(3, 6));
 }
@@ -72,16 +73,17 @@ export function inclusiveFrame(frame) {
   if (!frame) return {};
   const start = microseconds(frame.start), end = microseconds(frame.end);
   if (end <= start)
-    throw new Error("Zaman dilimi sınırları geçersiz.");
+    throw new Error(trEn("Zaman dilimi sınırları geçersiz.", "Invalid time period bounds."));
   return { start: microsecondISO(start), end: microsecondISO(end - 1n) };
 }
 
 export function researchBody(form, missionIds, frame = null) {
   const body = { ...researchSelection(form, missionIds), ...inclusiveFrame(frame), points: researchGrid(form), recommendation_count: 5 };
-  for (const key of ["depth_scale", "power", "radius_m", "gp_length_m", "gp_noise"])
-    body[key] = numeric(form[key], key);
+  const labels = { depth_scale: trEn("Derinlik çarpanı", "Depth distance multiplier"), power: trEn("IDW kuvveti", "IDW power"), radius_m: trEn("Destek yarıçapı", "Support radius"), gp_length_m: trEn("GP uzunluk ölçeği", "GP length scale"), gp_noise: trEn("GP normalize gürültü sapması", "GP normalised noise SD") };
+  for (const key of Object.keys(labels))
+    body[key] = numeric(form[key], labels[key]);
   if (body.depth_scale <= 0 || body.depth_scale > 100 || body.power < 1 || body.power > 4 || body.radius_m <= 0 || body.radius_m > 100000 || body.gp_length_m <= 0 || body.gp_noise <= 0)
-    throw new Error("Model ölçekleri ve gürültü pozitif olmalı; IDW kuvveti 1–4 arasında olmalı.");
+    throw new Error(trEn("Model ölçekleri ve gürültü pozitif olmalı; IDW kuvveti 1–4 arasında olmalı.", "Model scales and noise must be positive; IDW power must be between 1 and 4."));
   return body;
 }
 
@@ -103,10 +105,10 @@ export async function researchRequest(path, body, signal) {
       body: JSON.stringify(body), signal: signal ? AbortSignal.any([signal, timeout.signal]) : timeout.signal,
     });
     const data = await response.json();
-    if (!response.ok) throw new Error(`${response.status}: ${typeof data.detail === "string" ? data.detail : "Analiz alanlarını ve veri sınırlarını kontrol edin."}`);
+    if (!response.ok) throw new Error((isEnglish() ? `${response.status}: ${typeof data.detail === "string" ? data.detail : "Check the analysis fields and data limits."}` : `${response.status}: ${typeof data.detail === "string" ? data.detail : "Analiz alanlarını ve veri sınırlarını kontrol edin."}`));
     return data;
   } catch (error) {
-    if (timeout.signal.aborted && !signal?.aborted) throw new Error("Araştırma isteği zaman aşımına uğradı. Daha dar zaman aralığı seçin.");
+    if (timeout.signal.aborted && !signal?.aborted) throw new Error(trEn("Araştırma isteği zaman aşımına uğradı. Daha dar zaman aralığı seçin.", "The research request timed out. Select a narrower time range."));
     throw error;
   } finally { clearTimeout(timer); }
 }

@@ -1,3 +1,4 @@
+import { trEn, isEnglish } from "./language.js";
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -5,7 +6,7 @@ import { dataColor, PARAMS } from "./model.js";
 
 const located = (point) =>
   [point?.x_m, point?.north_m, point?.depth_m].every(Number.isFinite);
-const number = (value) => Number(value.toFixed(2)).toLocaleString("tr-TR");
+const number = (value) => Number(value.toFixed(2)).toLocaleString(trEn("tr-TR", "en-GB"));
 
 function spacing(points, key, fallback) {
   const values = [...new Set(points.map((point) => point[key]))].sort((a, b) => a - b);
@@ -56,14 +57,14 @@ export default function ResearchTwin({
     const spans = Object.values(bounds).map(([min, max]) => max - min);
     const span = Math.max(...spans, 1);
     if (!Number.isFinite(span)) {
-      setError("Koordinat aralığı 3D görünümde gösterilemiyor. Sayısal tabloyu kullanın.");
+      setError(trEn("Koordinat aralığı 3D görünümde gösterilemiyor. Sayısal tabloyu kullanın.", "The coordinate range cannot be displayed in 3D. Use the numerical table."));
       return;
     }
     let renderer;
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true });
     } catch {
-      setError("WebGL kullanılamıyor. Gözlem ve tahminlere aşağıdaki sayısal tablolardan erişebilirsiniz.");
+      setError(trEn("WebGL kullanılamıyor. Gözlem ve tahminlere aşağıdaki sayısal tablolardan erişebilirsiniz.", "WebGL is unavailable. Observations and estimates remain available in the numerical tables below."));
       return;
     }
     const dark = theme === "dark";
@@ -158,8 +159,8 @@ export default function ResearchTwin({
     const origin = position({ x_m: ranges.x_m[0], north_m: ranges.north_m[0], depth_m: ranges.depth_m[0] });
     const axes = [
       ["x (m)", new THREE.Vector3(max.x, origin.y, origin.z), new THREE.Vector3(0, span * 0.04, span * 0.07)],
-      ["Kuzey (m)", new THREE.Vector3(origin.x, origin.y, min.z), new THREE.Vector3(-span * 0.07, span * 0.04, 0)],
-      ["Derinlik (m) ↓", new THREE.Vector3(origin.x, min.y, origin.z), new THREE.Vector3(-span * 0.15, -span * 0.04, span * 0.04)],
+      [trEn("Kuzey (m)", "North (m)"), new THREE.Vector3(origin.x, origin.y, min.z), new THREE.Vector3(-span * 0.07, span * 0.04, 0)],
+      [trEn("Derinlik (m) ↓", "Depth (m) ↓"), new THREE.Vector3(origin.x, min.y, origin.z), new THREE.Vector3(-span * 0.15, -span * 0.04, span * 0.04)],
     ];
     for (const [title, end, offset] of axes) {
       const geometry = new THREE.BufferGeometry().setFromPoints([origin, end]);
@@ -186,7 +187,7 @@ export default function ResearchTwin({
     observer.observe(element);
     const lost = (event) => {
       event.preventDefault();
-      setError("WebGL bağlantısı kesildi. Sayısal tablolar kullanılabilir; görünümü yeniden açabilirsiniz.");
+      setError(trEn("WebGL bağlantısı kesildi. Sayısal tablolar kullanılabilir; görünümü yeniden açabilirsiniz.", "The WebGL context was lost. Numerical tables remain available; you can reopen the view."));
     };
     renderer.domElement.addEventListener("webglcontextlost", lost);
     engine.current = {
@@ -253,33 +254,33 @@ export default function ResearchTwin({
       actions[event.key]();
     }
   }
-  if (!palette) return <p role="status">3D görünüm için desteklenen bir parametre seçin.</p>;
+  if (!palette) return <p role="status">{trEn("3D görünüm için desteklenen bir parametre seçin.", "Select a supported parameter for the 3D view.")}</p>;
   const gradient = Array.from({ length: 9 }, (_, i) => dataColor(palette.min + (palette.max - palette.min) * i / 8, parameter));
   const disabled = !bounds || Boolean(error);
   return (
-    <section className="research-twin" aria-label="Araştırma verilerinin üç boyutlu görünümü">
-      <h3>3D ölçüm ve {model === "gp" ? "GP" : "IDW"} tahmin hacmi</h3>
-      <p id={helpId}>Küreler gözlem, saydam kutular desteklenen sorgu ızgarasıdır. Yerel metre koordinatları; derinlik aşağı doğru artar. Eksen ölçekleri eşittir. Kıyı ve batimetri gösterilmez.</p>
-      <div className="toolbar" role="group" aria-label="3D kamera kontrolleri" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 8 }}>
-        <button type="button" className="btn" disabled={disabled} onClick={() => engine.current?.rotate(-0.2)}>Sola döndür</button>
-        <button type="button" className="btn" disabled={disabled} onClick={() => engine.current?.rotate(0.2)}>Sağa döndür</button>
-        <button type="button" className="btn" disabled={disabled} onClick={() => engine.current?.zoom(0.8)}>Yaklaş</button>
-        <button type="button" className="btn" disabled={disabled} onClick={() => engine.current?.zoom(1.25)}>Uzaklaş</button>
-        <button type="button" className="btn" disabled={disabled} onClick={() => engine.current?.reset()}>Kamerayı sıfırla</button>
+    <section className="research-twin" aria-label={trEn("Araştırma verilerinin üç boyutlu görünümü", "Three-dimensional research data view")}>
+      <h3>{trEn("3D ölçüm ve", "3D observations and")} {model === "gp" ? "GP" : "IDW"} {trEn("tahmin hacmi", "estimate volume")}</h3>
+      <p id={helpId}>{trEn("Küreler gözlem, saydam kutular desteklenen sorgu ızgarasıdır. Yerel metre koordinatları; derinlik aşağı doğru artar. Eksen ölçekleri eşittir. Kıyı ve batimetri gösterilmez.", "Spheres represent observations; translucent boxes represent supported query points. Coordinates are local metres, with depth increasing downwards. All axes use the same scale. Shoreline and bathymetry are not shown.")}</p>
+      <div className="toolbar" role="group" aria-label={trEn("3D kamera kontrolleri", "3D camera controls")} style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 8 }}>
+        <button type="button" className="btn" disabled={disabled} onClick={() => engine.current?.rotate(-0.2)}>{trEn("Sola döndür", "Rotate left")}</button>
+        <button type="button" className="btn" disabled={disabled} onClick={() => engine.current?.rotate(0.2)}>{trEn("Sağa döndür", "Rotate right")}</button>
+        <button type="button" className="btn" disabled={disabled} onClick={() => engine.current?.zoom(0.8)}>{trEn("Yaklaş", "Zoom in")}</button>
+        <button type="button" className="btn" disabled={disabled} onClick={() => engine.current?.zoom(1.25)}>{trEn("Uzaklaş", "Zoom out")}</button>
+        <button type="button" className="btn" disabled={disabled} onClick={() => engine.current?.reset()}>{trEn("Kamerayı sıfırla", "Reset camera")}</button>
       </div>
       {error && <p role="status" className="notice warning">{error}</p>}
-      {!bounds && <p role="status">Bu seçimde konumlu gözlem veya desteklenen tahmin yok.</p>}
-      <div ref={host} tabIndex={disabled ? -1 : 0} role="region" aria-label="Etkileşimli 3D görünüm: oklarla döndürün, artı eksi ile yakınlaştırın, Home ile sıfırlayın" aria-describedby={helpId} onKeyDown={keyboard}
+      {!bounds && <p role="status">{trEn("Bu seçimde konumlu gözlem veya desteklenen tahmin yok.", "This selection has no positioned observations or supported estimates.")}</p>}
+      <div ref={host} tabIndex={disabled ? -1 : 0} role="region" aria-label={trEn("Etkileşimli 3D görünüm: oklarla döndürün, artı eksi ile yakınlaştırın, Home ile sıfırlayın", "Interactive 3D view: rotate with the arrow keys, zoom with plus and minus, reset with Home")} aria-describedby={helpId} onKeyDown={keyboard}
         style={{ width: "100%", height: bounds && !error ? "clamp(300px, 42vw, 460px)" : 0, overflow: "hidden", borderRadius: 8 }} />
-      {bounds && <p>{points.length} gözlem · {cells.length} tahmin noktası · x: {number(bounds.x_m[0])}–{number(bounds.x_m[1])} m · kuzey: {number(bounds.north_m[0])}–{number(bounds.north_m[1])} m · derinlik: {number(bounds.depth_m[0])}–{number(bounds.depth_m[1])} m</p>}
-      <div aria-label="3D renk ve biçim göstergesi">
-        <p>● Küre: gözlem değeri · ▧ Kutu: {uncertainty ? "GP standart sapması" : "interpolasyon"}</p>
-        {uncertainty && model !== "gp" ? <p>IDW istatistiksel belirsizlik üretmez. Belirsizlik için GP seçin.</p> : <>
+      {bounds && <p>{points.length} {trEn("gözlem ·", "observations ·")} {cells.length} {trEn("tahmin noktası · x:", "estimate points · x:")} {number(bounds.x_m[0])}–{number(bounds.x_m[1])} {trEn("m · kuzey:", "m · north:")} {number(bounds.north_m[0])}–{number(bounds.north_m[1])} {trEn("m · derinlik:", "m · depth:")} {number(bounds.depth_m[0])}–{number(bounds.depth_m[1])} m</p>}
+      <div aria-label={trEn("3D renk ve biçim göstergesi", "3D colour and shape legend")}>
+        <p>{trEn("● Küre: gözlem değeri · ▧ Kutu:", "● Sphere: observation value · ▧ Box:")} {uncertainty ? trEn("GP standart sapması", "GP standard deviation") : trEn("interpolasyon", "interpolation")}</p>
+        {uncertainty && model !== "gp" ? <p>{trEn("IDW istatistiksel belirsizlik üretmez. Belirsizlik için GP seçin.", "IDW does not provide statistical uncertainty. Select GP to inspect model uncertainty.")}</p> : <>
           <div aria-hidden="true" style={{ height: 12, maxWidth: 360, borderRadius: 4, background: `linear-gradient(to right, ${gradient.join(",")})` }} />
-          <p>{uncertainty ? `GP σ: 0–${number(maxStd)} ${palette.unit}; renk aralığı bu sonuca göre ölçeklenir. Bu, saha kalibrasyonlu güven değildir.` : `${palette.label}: ${palette.min}–${palette.max} ${palette.unit}`}</p>
+          <p>{uncertainty ? (isEnglish() ? `GP σ: 0–${number(maxStd)} ${palette.unit}; the colour range is scaled to this result. This uncertainty has not been calibrated against field data.` : `GP σ: 0–${number(maxStd)} ${palette.unit}; renk aralığı bu sonuca göre ölçeklenir. Bu, saha kalibrasyonlu güven değildir.`) : `${palette.label}: ${palette.min}–${palette.max} ${palette.unit}`}</p>
         </>}
       </div>
-      <p><small>Sürükleyerek döndürün, tekerlekle yakınlaştırın; klavyede oklar, +/− ve Home. Sayısal değerler aşağıdaki tablolarda korunur.</small></p>
+      <p><small>{trEn("Sürükleyerek döndürün, tekerlekle yakınlaştırın; klavyede oklar, +/− ve Home. Sayısal değerler aşağıdaki tablolarda korunur.", "Drag to rotate and use the wheel to zoom, or use the arrow keys, +/− and Home. Numerical values remain available in the tables below.")}</small></p>
     </section>
   );
 }

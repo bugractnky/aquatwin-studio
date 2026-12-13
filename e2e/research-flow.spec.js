@@ -40,6 +40,11 @@ test("research compares API models, replays observed UTC periods and displays se
   await expect(results).toBeVisible({ timeout: 35000 });
   await expect(results.getByRole("table", { name: "İstasyon dışarıda bırakmalı model karşılaştırması" })).toContainText("Gaussian Process");
   await expect(results.getByRole("img", { name: "Su kalitesi 2D derinlik haritası" })).toBeVisible();
+  await page.getByLabel("Dil", { exact: true }).selectOption("en");
+  await expect(page.getByRole("combobox", { name: "Mission", exact: true })).toHaveValue(mission.id);
+  await expect(page.getByLabel("Research results", { exact: true })).toContainText("Gaussian Process");
+  await expect(page.getByLabel("Research coordinate reference", { exact: true })).toHaveValue("research-fixture-v1");
+  await page.getByLabel("Language", { exact: true }).selectOption("tr");
   await panel.screenshot({ path: "test-results/research-desktop.png" });
   await expect(results.getByRole("slider", { name: "Tarihsel dönem" })).toHaveValue("1");
   await results.getByRole("button", { name: "Önceki dönem", exact: true }).click();

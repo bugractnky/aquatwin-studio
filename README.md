@@ -252,3 +252,9 @@ Cividis ve RdBu_r renk tabloları Matplotlib'den türetilmiştir. Atıf, lisans 
 <div align="center">
 <sub>METU NCC · ESC 491 / 492 · AquaTwin araştırma prototipi</sub>
 </div>
+
+## Türkçe / English
+
+Üst çubuktaki **Dil** menüsünden Türkçe veya English seçin. Tercih bu tarayıcıda saklanır. Dil değişikliği görevleri, ölçümleri ve serbest metinleri değiştirmez.
+
+Use the **Language** menu in the demo or API workspace to switch between Türkçe and English. Turkish is the initial default. Each browser stores its own preference. Technical API output, raw logs, exported data and user entries keep their original values.

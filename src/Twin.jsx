@@ -1,3 +1,4 @@
+import { trEn, isEnglish } from "./language.js";
 import React, { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -60,7 +61,7 @@ export default function Twin({
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     } catch {
       setError(
-        "WebGL kullanılamıyor. Üstteki istasyon seçicisi, profil ve ölçüm tablosu aynı verilere erişim sağlar.",
+        trEn("WebGL kullanılamıyor. Üstteki istasyon seçicisi, profil ve ölçüm tablosu aynı verilere erişim sağlar.", "WebGL is unavailable. The station selector, profile and measurement table provide access to the same data."),
       );
       return;
     }
@@ -260,11 +261,11 @@ export default function Twin({
         r
           ? {
               title: `${r.station} · ${r.depth.toFixed(1)} m`,
-              text: `${r[latest.current.param].toFixed(PARAMS[latest.current.param].digits)} ${PARAMS[latest.current.param].unit} · ${r.quality === "ok" ? "Geçerli" : "Kararsız"}`,
+              text: (isEnglish() ? `${r[latest.current.param].toFixed(PARAMS[latest.current.param].digits)} ${PARAMS[latest.current.param].unit} · ${r.quality === "ok" ? "Valid" : "Unstable"}` : `${r[latest.current.param].toFixed(PARAMS[latest.current.param].digits)} ${PARAMS[latest.current.param].unit} · ${r.quality === "ok" ? "Geçerli" : "Kararsız"}`),
             }
           : {
               title: h.object.userData.station,
-              text: "İstasyon profilini seç",
+              text: trEn("İstasyon profilini seç", "Select station profile"),
             },
       );
     };
@@ -272,7 +273,7 @@ export default function Twin({
     const contextLost = (e) => {
       e.preventDefault();
       setError(
-        "3D bağlamı kayboldu. Sayfayı yenileyin veya profil/tablo ile devam edin.",
+        trEn("3D bağlamı kayboldu. Sayfayı yenileyin veya profil/tablo ile devam edin.", "The 3D context was lost. Refresh the page or continue with the profile and table."),
       );
     };
     renderer.domElement.addEventListener("pointerdown", pointerdown);
@@ -598,7 +599,7 @@ export default function Twin({
         className="webgl-host"
         ref={host}
         role="img"
-        aria-label={`Şematik ${view === "2d" ? "üstten" : "3D"} gölet. Seçili istasyon ${selectedStation}, derinlik ${depth} metre. Eşdeğer veriler profil ve tabloda.`}
+        aria-label={(isEnglish() ? `Schematic ${view === "2d" ? "top-down" : "3D"} pond. Selected station ${selectedStation}, depth ${depth} metres. Equivalent data in profile and table.` : `Şematik ${view === "2d" ? "üstten" : "3D"} gölet. Seçili istasyon ${selectedStation}, derinlik ${depth} metre. Eşdeğer veriler profil ve tabloda.`)}
       />
       <div className="scene-labels" ref={labels} aria-hidden="true">
         {STATIONS.map((s) => (
@@ -624,9 +625,9 @@ export default function Twin({
         <strong>N</strong>
       </div>
       <div className="scene-note">
-        Şematik batimetri · derinlik 5× abartılı
+        {trEn("Şematik batimetri · derinlik 5× abartılı", "Schematic bathymetry · depth exaggerated 5×")}
         <br />
-        Yerel metre koordinatları · gerçek gölet haritası değil
+        {trEn("Yerel metre koordinatları · gerçek gölet haritası değil", "Local metre coordinates · not an actual pond map")}
       </div>
       {hover && (
         <div className="scene-tooltip">

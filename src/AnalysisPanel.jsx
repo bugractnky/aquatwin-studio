@@ -1,6 +1,8 @@
+import { trEn, isEnglish } from "./language.js";
 import React, { useEffect, useRef, useState } from "react";
 import { planningRequest } from "./planning.js";
 import { PARAMS, dataColor } from "./model.js";
+import { displayMissionName } from "./api.js";
 
 const defaults = {
   parameter: "temp",
@@ -41,7 +43,7 @@ export default function AnalysisPanel({ mission, missions }) {
         ymin = Number(form.ymin),
         ymax = Number(form.ymax);
       if (!(xmin < xmax && ymin < ymax))
-        throw new Error("Izgara alt sınırları üst sınırlardan küçük olmalı.");
+        throw new Error(trEn("Izgara alt sınırları üst sınırlardan küçük olmalı.", "Grid lower bounds must be smaller than upper bounds."));
       const points = [
         {
           x_m: Number(form.x),
@@ -98,18 +100,15 @@ export default function AnalysisPanel({ mission, missions }) {
   const point = current?.predictions[0];
   const baseline = result?.comparison?.predictions[0];
   return (
-    <section className="panel analysis-panel" aria-label="API ölçüm analizi">
-      <h2>API ölçüm analizi</h2>
+    <section className="panel analysis-panel" aria-label={trEn("API ölçüm analizi", "API measurement analysis")}>
+      <h2>{trEn("API ölçüm analizi", "API measurement analysis")}</h2>
       <p>
-        Yalnız seçilen görevin kayıtları kullanılır. Son parametre
-        değerlendirmesi, yoksa ilk kalite beyanı geçerli olmalı. Son deneme
-        geçersizse eski geçerli kayda dönülmez. GNSS dönüşümü yoktur; referanslı
-        yerel metre koordinatları gerekir.
+        {trEn("Yalnız seçilen görevin kayıtları kullanılır. Son parametre değerlendirmesi, yoksa ilk kalite beyanı geçerli olmalı. Son deneme geçersizse eski geçerli kayda dönülmez. GNSS dönüşümü yoktur; referanslı yerel metre koordinatları gerekir.", "Only the selected mission is used. The latest parameter assessment, or the original quality declaration if absent, must be valid. An invalid latest attempt never falls back to an older valid record. This panel has no GNSS transform; referenced local metre coordinates are required.")}
       </p>
       <form onSubmit={calculate}>
         <fieldset disabled={busy} className="analysis-fields">
           <label>
-            Analiz parametresi
+            {trEn("Analiz parametresi", "Analysis parameter")}
             <select
               value={form.parameter}
               onChange={(e) => update("parameter", e.target.value)}
@@ -122,7 +121,7 @@ export default function AnalysisPanel({ mission, missions }) {
             </select>
           </label>
           <label>
-            Analiz koordinat referansı
+            {trEn("Analiz koordinat referansı", "Analysis coordinate reference")}
             <input
               required
               maxLength={120}
@@ -131,7 +130,7 @@ export default function AnalysisPanel({ mission, missions }) {
             />
           </label>
           <label>
-            Başlangıç zamanı (yerel, boş=tüm görev)
+            {trEn("Başlangıç zamanı (yerel, boş=tüm görev)", "Start time (local; blank = entire mission)")}
             <input
               type="datetime-local"
               value={form.start}
@@ -139,7 +138,7 @@ export default function AnalysisPanel({ mission, missions }) {
             />
           </label>
           <label>
-            Bitiş zamanı (yerel, boş=tüm görev)
+            {trEn("Bitiş zamanı (yerel, boş=tüm görev)", "End time (local; blank = entire mission)")}
             <input
               type="datetime-local"
               value={form.end}
@@ -147,16 +146,16 @@ export default function AnalysisPanel({ mission, missions }) {
             />
           </label>
           {[
-            ["depth", "Analiz derinliği (m)", 0],
-            ["depthScale", "Derinlik mesafe çarpanı", 0.001],
-            ["radius", "Destek yarıçapı (m)", 0.001],
-            ["power", "IDW kuvveti", 1],
-            ["xmin", "Izgara X alt sınırı (m)"],
-            ["xmax", "Izgara X üst sınırı (m)"],
-            ["ymin", "Izgara kuzey alt sınırı (m)"],
-            ["ymax", "Izgara kuzey üst sınırı (m)"],
-            ["x", "Sorgu X (m)"],
-            ["north", "Sorgu kuzey (m)"],
+            ["depth", trEn("Analiz derinliği (m)", "Analysis depth (m)"), 0],
+            ["depthScale", trEn("Derinlik mesafe çarpanı", "Depth distance scale"), 0.001],
+            ["radius", trEn("Destek yarıçapı (m)", "Support radius (m)"), 0.001],
+            ["power", trEn("IDW kuvveti", "IDW power"), 1],
+            ["xmin", trEn("Izgara X alt sınırı (m)", "Grid X lower bound (m)")],
+            ["xmax", trEn("Izgara X üst sınırı (m)", "Grid X upper bound (m)")],
+            ["ymin", trEn("Izgara kuzey alt sınırı (m)", "Grid north lower bound (m)")],
+            ["ymax", trEn("Izgara kuzey üst sınırı (m)", "Grid north upper bound (m)")],
+            ["x", trEn("Sorgu X (m)", "Query X (m)")],
+            ["north", trEn("Sorgu kuzey (m)", "Query north (m)")],
           ].map(([key, label, min]) => (
             <label key={key}>
               {label}
@@ -171,25 +170,25 @@ export default function AnalysisPanel({ mission, missions }) {
             </label>
           ))}
           <label>
-            Karşılaştırılacak görev
+            {trEn("Karşılaştırılacak görev", "Comparison mission")}
             <select
               value={form.comparison}
               onChange={(e) => update("comparison", e.target.value)}
             >
-              <option value="">Karşılaştırma yok</option>
+              <option value="">{trEn("Karşılaştırma yok", "No comparison")}</option>
               {missions
                 .filter(
                   (m) => m.id !== mission.id && m.source === mission.source,
                 )
                 .map((m) => (
                   <option key={m.id} value={m.id}>
-                    {m.name}
+                    {displayMissionName(m.name)}
                   </option>
                 ))}
             </select>
           </label>
           <button className="btn primary" type="submit">
-            {busy ? "Analiz hesaplanıyor…" : "API analizini hesapla"}
+            {busy ? trEn("Analiz hesaplanıyor…", "Calculating analysis…") : trEn("API analizini hesapla", "Calculate API analysis")}
           </button>
         </fieldset>
       </form>
@@ -200,8 +199,7 @@ export default function AnalysisPanel({ mission, missions }) {
       )}
       {!result && !busy && !error && (
         <p>
-          Analiz henüz hesaplanmadı. Harita sınırları varsayılan olarak şematik
-          demo alanıdır; gerçek gölet geometrisi değildir.
+          {trEn("Analiz henüz hesaplanmadı. Harita sınırları varsayılan olarak şematik demo alanıdır; gerçek gölet geometrisi değildir.", "Analysis has not been calculated yet. The default map bounds describe the schematic demo area, not surveyed pond geometry.")}
         </p>
       )}
       {current && (
@@ -209,63 +207,59 @@ export default function AnalysisPanel({ mission, missions }) {
           <p>
             <strong>
               {current.source === "simulated"
-                ? "SENTETİK VERİ ANALİZİ"
-                : "Cihaz kayıtlarının analizi"}
+                ? trEn("SENTETİK VERİ ANALİZİ", "SYNTHETIC DATA ANALYSIS")
+                : trEn("Cihaz kayıtlarının analizi", "Device record analysis")}
             </strong>{" "}
-            · {current.observations.length} gözlem · {current.algorithm}
+            · {current.observations.length} {trEn("gözlem ·", "observations ·")} {current.algorithm}
           </p>
           <p>
-            Destek dışı hücreler boş bırakılır. İstatistiksel belirsizlik
-            hesaplanmaz. Yarıçap ve derinlik çarpanı kullanıcı tercihidir; saha
-            doğrulanmış model değildir.
+            {trEn("Destek dışı hücreler boş bırakılır. İstatistiksel belirsizlik hesaplanmaz. Yarıçap ve derinlik çarpanı kullanıcı tercihidir; saha doğrulanmış model değildir.", "Cells outside support remain blank. Statistical uncertainty is not calculated here. The radius and depth scale are user choices, not a field-validated model.")}
           </p>
           <p>
-            Sorgu: {point.x_m}, {point.north_m}, {point.depth_m} m ·{" "}
+            {trEn("Sorgu:", "Query:")} {point.x_m}, {point.north_m}, {point.depth_m} m ·{" "}
             <strong>
               {point.value === null
-                ? "Tahmin yok"
+                ? trEn("Tahmin yok", "No prediction")
                 : `${point.value.toFixed(3)} ${current.unit}`}
             </strong>{" "}
-            · {point.kind} · {point.neighbors} destek noktası
+            · {point.kind} · {point.neighbors} {trEn("destek noktası", "support points")}
           </p>
           {result.comparison && (
             <p>
-              Karşılaştırma: {result.comparisonName} ·{" "}
+              {trEn("Karşılaştırma:", "Comparison:")} {displayMissionName(result.comparisonName)} ·{" "}
               {baseline.value === null
-                ? "Tahmin yok"
+                ? trEn("Tahmin yok", "No prediction")
                 : `${baseline.value.toFixed(3)} ${current.unit}`}{" "}
-              · fark (seçili−karşılaştırma):{" "}
+              {trEn("· fark (seçili−karşılaştırma):", "· difference (selected−comparison):")}{" "}
               {point.value !== null && baseline.value !== null
                 ? (point.value - baseline.value).toFixed(3)
-                : "Hesaplanamadı"}
-              . Görev verileri birbirine karıştırılmaz.
+                : trEn("Hesaplanamadı", "Not calculated")}
+              {trEn(". Görev verileri birbirine karıştırılmaz.", ". Mission datasets are kept separate.")}
             </p>
           )}
           <p>
-            İstasyon bazında dışarıda bırakma: {current.validation.evaluated}/
-            {current.validation.total} gözlem değerlendirildi · RMSE{" "}
+            {trEn("İstasyon bazında dışarıda bırakma:", "Leave-one-station-out:")} {current.validation.evaluated}/
+            {current.validation.total} {trEn("gözlem değerlendirildi · RMSE", "observations evaluated · RMSE")}{" "}
             {current.validation.rmse === null
-              ? "Hesaplanamadı"
+              ? trEn("Hesaplanamadı", "Not calculated")
               : current.validation.rmse.toFixed(3)}{" "}
-            {current.unit}. Bu sonuç saha doğrulaması değildir.
+            {current.unit}{trEn(". Bu sonuç saha doğrulaması değildir.", ". This result is not field validation.")}
           </p>
           <FieldPlot data={current} bounds={result.bounds} />
-          <h3>Ölçülen derinlik profilleri</h3>
+          <h3>{trEn("Ölçülen derinlik profilleri", "Measured depth profiles")}</h3>
           <p>
-            Tablo doğrudan gözlemleri gösterir; profil değerleri interpolasyon
-            değildir. Kalibrasyon bağlantısı olmayan değerler kalibre edilmiş
-            sayılmaz.
+            {trEn("Tablo doğrudan gözlemleri gösterir; profil değerleri interpolasyon değildir. Kalibrasyon bağlantısı olmayan değerler kalibre edilmiş sayılmaz.", "The table shows direct observations; profile values are not interpolations. Values without a calibration link are not treated as calibrated.")}
           </p>
           <MeasuredProfile data={current} />
           <div className="analysis-table">
             <table>
               <thead>
                 <tr>
-                  <th>İstasyon</th>
-                  <th>Hedef / gerçek m</th>
-                  <th>Ölçülen değer</th>
-                  <th>Zaman UTC</th>
-                  <th>Kalite kaynağı / kalibrasyon</th>
+                  <th>{trEn("İstasyon", "Station")}</th>
+                  <th>{trEn("Hedef / gerçek m", "Target / actual m")}</th>
+                  <th>{trEn("Ölçülen değer", "Measured value")}</th>
+                  <th>{trEn("Zaman UTC", "Time UTC")}</th>
+                  <th>{trEn("Kalite kaynağı / kalibrasyon", "Quality source / calibration")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -280,7 +274,7 @@ export default function AnalysisPanel({ mission, missions }) {
                     </td>
                     <td>{o.measured_at}</td>
                     <td>
-                      {o.quality_source} / {o.calibration_id || "Bağlanmadı"}
+                      {o.quality_source} / {o.calibration_id || trEn("Bağlanmadı", "Not linked")}
                     </td>
                   </tr>
                 ))}
@@ -289,7 +283,7 @@ export default function AnalysisPanel({ mission, missions }) {
           </div>
           <details>
             <summary>
-              Son hesaplamanın ayarları, gözlemleri ve destek maskesi
+              {trEn("Son hesaplamanın ayarları, gözlemleri ve destek maskesi", "Latest calculation settings, observations and support mask")}
             </summary>
             <pre className="api-json">{JSON.stringify(result, null, 2)}</pre>
           </details>
@@ -316,7 +310,7 @@ function FieldPlot({ data, bounds }) {
       <svg
         viewBox="0 0 500 330"
         role="img"
-        aria-label="IDW tahmin ızgarası ve seçilen derinlikteki ölçüm noktaları"
+        aria-label={trEn("IDW tahmin ızgarası ve seçilen derinlikteki ölçüm noktaları", "IDW prediction grid and measurement points at the selected depth")}
       >
         <rect x="5" y="5" width="490" height="320" fill="var(--surface-alt)" />
         {data.predictions.slice(1).map((v, i) =>
@@ -330,7 +324,7 @@ function FieldPlot({ data, bounds }) {
               fill={dataColor(v.value, p)}
             >
               <title>
-                {v.kind}: {v.value} {data.unit}; X={v.x_m}, kuzey={v.north_m}
+                {v.kind}: {v.value} {data.unit}; X={v.x_m}{trEn(", kuzey=", ", north=")}{v.north_m}
               </title>
             </rect>
           ),
@@ -346,20 +340,18 @@ function FieldPlot({ data, bounds }) {
             strokeWidth="2"
           >
             <title>
-              Ölçüm {o.station_id}: {o.value} {data.unit}
+              {trEn("Ölçüm", "Measurement")} {o.station_id}: {o.value} {data.unit}
             </title>
           </circle>
         ))}
         <text x="30" y="319" fill="var(--text)">
-          X: {bounds.xmin}…{bounds.xmax} m · kuzey: {bounds.ymin}…{bounds.ymax}{" "}
+          X: {bounds.xmin}…{bounds.xmax} {trEn("m · kuzey:", "m · north:")} {bounds.ymin}…{bounds.ymax}{" "}
           m
         </text>
       </svg>
       <figcaption>
-        Dikdörtgenler: destekli tahmin ızgarası · çemberler: tam seçilen
-        derinlikteki ölçümler. Cividis, {PARAMS[p].min}–{PARAMS[p].max}{" "}
-        {PARAMS[p].unit}; uç dışı renkler kırpılır, ham değerler tabloda
-        korunur. Gerçek kıyı/dip haritası değildir.
+        {trEn("Dikdörtgenler: destekli tahmin ızgarası · çemberler: tam seçilen derinlikteki ölçümler. Cividis,", "Rectangles: supported prediction grid · circles: measurements at exactly the selected depth. Cividis,")} {PARAMS[p].min}–{PARAMS[p].max}{" "}
+        {PARAMS[p].unit}{trEn("; uç dışı renkler kırpılır, ham değerler tabloda korunur. Gerçek kıyı/dip haritası değildir.", "; out-of-range colors are clipped, raw values remain in the table. This is not a surveyed shoreline or bottom map.")}
       </figcaption>
     </figure>
   );
@@ -372,7 +364,7 @@ function MeasuredProfile({ data }) {
   const observations = data.observations
     .filter((o) => o.station_id === station)
     .sort((a, b) => a.depth_m - b.depth_m);
-  if (!observations.length) return <p>Profil için geçerli gözlem yok.</p>;
+  if (!observations.length) return <p>{trEn("Profil için geçerli gözlem yok.", "No valid observations for a profile.")}</p>;
   const lo = Math.min(...observations.map((o) => o.value)),
     hi = Math.max(...observations.map((o) => o.value));
   const deepest = Math.max(1, ...observations.map((o) => o.depth_m));
@@ -381,7 +373,7 @@ function MeasuredProfile({ data }) {
   return (
     <figure className="analysis-field">
       <label>
-        Profil istasyonu
+        {trEn("Profil istasyonu", "Profile station")}
         <select value={station} onChange={(e) => setChosen(e.target.value)}>
           {stations.map((s) => (
             <option key={s} value={s}>
@@ -393,7 +385,7 @@ function MeasuredProfile({ data }) {
       <svg
         viewBox="0 0 460 290"
         role="img"
-        aria-label={`${station} ölçülen derinlik profili`}
+        aria-label={(isEnglish() ? `${station} measured depth profile` : `${station} ölçülen derinlik profili`)}
       >
         <path d="M50 20V255H420" fill="none" stroke="var(--text)" />
         {observations.map((o) => (
@@ -416,13 +408,11 @@ function MeasuredProfile({ data }) {
           </g>
         ))}
         <text x="60" y="280" fill="var(--text)">
-          {data.settings.parameter}: {lo}…{hi} {data.unit} · derinlik aşağı
-          artar
+          {data.settings.parameter}: {lo}…{hi} {data.unit} {trEn("· derinlik aşağı artar", "· depth increases downward")}
         </text>
       </svg>
       <figcaption>
-        Yalnız doğrudan gözlem noktaları; noktalar arasında ölçülmüş veri
-        varsayılmaz.
+        {trEn("Yalnız doğrudan gözlem noktaları; noktalar arasında ölçülmüş veri varsayılmaz.", "Direct observation points only; no measured values are assumed between points.")}
       </figcaption>
     </figure>
   );

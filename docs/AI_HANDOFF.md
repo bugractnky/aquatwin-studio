@@ -297,3 +297,7 @@ Doküman-kod çelişkisinde kodun gerçek davranışını test et, farkı raporl
 > Bu AquaTwin reposunda önce AGENTS.md ve docs/AI_HANDOFF.md dosyalarını oku. Sonra DEVELOPMENT_DECISIONS.md, docs/MEASUREMENT_CONTRACT.md ve ilgili kurulum belgelerini incele. Git branch/HEAD ve kod üzerinden mevcut durumu doğrula. Tamamlanan işlerle planlananları ayır. Donanım teslim edilmediyse sensör veya kontrol protokolü varsayma. Çalışan React/FastAPI/PostgreSQL yapısını koru. İstediğim iş paketine odaklan; tüm roadmap'i kendiliğinden uygulama. Değişiklik kararlarını ve gerçek test sonuçlarını belgele; anlamlı aşamalarda açıklayıcı commit ve push yap. Kullanıcıdan merge yetkisi gelmeden main'e birleştirme.
 
 Her AI aracı repo talimat dosyalarını otomatik yüklemeyebilir. Bu başlangıç metniyle rehberin açıkça okutulması desteklenir; dosyaların varlığı tek başına tüm araçlarda otomatik okumayı garanti etmez.
+
+### 2026-12-13 — Bilingual interface
+
+Use trEn from src/language.js for new UI labels and keep data identifiers stable across languages. The demo and API headers use LanguagePicker. Test navigation, state retention and persisted settings in e2e/language.spec.js and computed results in e2e/research-flow.spec.js.
