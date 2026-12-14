@@ -1,6 +1,7 @@
 """Run unit/build/PostgreSQL tests and isolated browser checks, cleaning up owned servers."""
 
 from pathlib import Path
+import argparse
 import os
 import shutil
 import signal
@@ -42,6 +43,9 @@ def wait(url, process):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--e2e-only", action="store_true", help="Run only isolated browser checks after unit/build checks have already passed")
+    args = parser.parse_args()
     unit_db = test_url("TEST_DATABASE_URL")
     e2e_db = test_url("E2E_DATABASE_URL")
 
@@ -56,11 +60,12 @@ def main():
         raise SystemExit("npm not found")
     env = os.environ.copy()
     env["PYTHONPATH"] = str(ROOT / "backend")
-    for command in [
+    commands = [] if args.e2e_only else [
         [npm, "test"],
         [npm, "run", "build"],
         [sys.executable, "-m", "pytest", "-q", "backend/tests"],
-    ]:
+    ]
+    for command in commands:
         subprocess.run(command, cwd=ROOT, env=env, check=True)
     api_port = int(env.get("E2E_API_PORT", "8001"))
     ui_port = int(env.get("E2E_FRONTEND_PORT", "5177"))
@@ -136,7 +141,11 @@ def main():
                 if os.name == "posix":
                     os.killpg(p.pid, signal.SIGTERM)
                 else:
-                    p.terminate()
+                    # npm.cmd and the Windows venv launcher create descendants.
+                    # Terminate our still-live parent tree before losing its PID.
+                    subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"],
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                   timeout=8, check=False)
                 try:
                     p.wait(timeout=8)
                 except subprocess.TimeoutExpired:
@@ -147,7 +156,8 @@ def main():
                     p.wait()
         for f in files:
             f.close()
-    print("All local validation checks passed; validation servers stopped.")
+    print("Browser validation passed; unit/build/backend checks were not rerun. Validation servers stopped."
+          if args.e2e_only else "All local validation checks passed; validation servers stopped.")
 
 
 if __name__ == "__main__":

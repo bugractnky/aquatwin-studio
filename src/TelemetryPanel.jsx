@@ -1,9 +1,10 @@
+import { trEn, isEnglish } from "./language.js";
 import React, { useEffect, useState } from "react";
 import { planningRequest } from "./planning.js";
 import { depthText, reportStatus, STAGES } from "./telemetry.js";
 
 const timestamp = (value) =>
-  new Date(value).toLocaleString("tr-TR", { timeZone: "UTC" }) + " UTC";
+  new Date(value).toLocaleString(trEn("tr-TR", "en-GB"), { timeZone: "UTC" }) + " UTC";
 
 export default function TelemetryPanel({ mission }) {
   const [state, setState] = useState({
@@ -56,39 +57,37 @@ export default function TelemetryPanel({ mission }) {
   return (
     <section
       className="panel telemetry-panel"
-      aria-label="Telemetri ve görev olayları"
+      aria-label={trEn("Telemetri ve görev olayları", "Telemetry and mission events")}
     >
       <div className="api-controls">
-        <h2>Telemetri ve görev olayları</h2>
+        <h2>{trEn("Telemetri ve görev olayları", "Telemetry and mission events")}</h2>
         <button className="btn" onClick={() => setAttempt((n) => n + 1)}>
-          Telemetriyi yenile
+          {trEn("Telemetriyi yenile", "Refresh telemetry")}
         </button>
       </div>
       <p>
         {mission.source === "simulated"
-          ? "SENTETİK TELEMETRİ · fiziksel cihaz değil."
-          : "Cihaz tarafından bildirilen durum; fiziksel doğrulama değildir."}{" "}
-        Motor komutu gönderilmez.
+          ? trEn("SENTETİK TELEMETRİ · fiziksel cihaz değil.", "SYNTHETIC TELEMETRY · not a physical device.")
+          : trEn("Cihaz tarafından bildirilen durum; fiziksel doğrulama değildir.", "Device-reported status; not physical verification.")}{" "}
+        {trEn("Motor komutu gönderilmez.", "No motor command is sent.")}
       </p>
       <p>
-        5 saniyede bir okunur. 15/60 saniye eşikleri geçici yazılım
-        tercihleridir; bağlantı kesildiğinin fiziksel kanıtı değildir.
+        {trEn("5 saniyede bir okunur. 15/60 saniye eşikleri geçici yazılım tercihleridir; bağlantı kesildiğinin fiziksel kanıtı değildir.", "Read every 5 seconds. The 15/60-second thresholds are provisional software choices; they are not physical proof of disconnection.")}
       </p>
-      {state.loading && <p role="status">Telemetri yükleniyor…</p>}
+      {state.loading && <p role="status">{trEn("Telemetri yükleniyor…", "Loading telemetry…")}</p>}
       {state.error && (
         <p className="notice warning" role="alert">
-          Telemetri API erişimi doğrulanamadı. {state.error} Son başarılı
-          kayıtlar korunuyor; güncel kabul etmeyin.
+          {trEn("Telemetri API erişimi doğrulanamadı.", "Telemetry API access could not be verified.")} {state.error} {trEn("Son başarılı kayıtlar korunuyor; güncel kabul etmeyin.", "The last successful records are retained; do not treat them as current.")}
         </p>
       )}
       {state.data && (
         <>
           <p>
-            Sunucu değerlendirme zamanı:{" "}
+            {trEn("Sunucu değerlendirme zamanı:", "Server assessment time:")}{" "}
             {timestamp(state.data.telemetry.server_time)}
           </p>
           {!state.data.telemetry.items.length && (
-            <p>Henüz telemetri yok. Cihaz durumu bilinmiyor.</p>
+            <p>{trEn("Henüz telemetri yok. Cihaz durumu bilinmiyor.", "No telemetry yet. Device status is unknown.")}</p>
           )}
           <div className="telemetry-devices">
             {state.data.telemetry.items.map((report) => {
@@ -101,49 +100,49 @@ export default function TelemetryPanel({ mission }) {
                     className={`notice ${state.error ? "warning" : status.tone}`}
                   >
                     {state.error
-                      ? "API erişimi yok · son bilinen rapor"
+                      ? trEn("API erişimi yok · son bilinen rapor", "No API access · last known report")
                       : status.label}
                     {status.age !== null &&
-                      ` · rapor yaşı ${Math.floor(status.age)} sn`}
+                      (isEnglish() ? ` · report age ${Math.floor(status.age)} s` : ` · rapor yaşı ${Math.floor(status.age)} sn`)}
                   </p>
                   <p>
                     {usable
-                      ? "Cihaz raporu: geçerli"
-                      : "Cihaz raporu: geçersiz · alanlar kullanılmıyor"}{" "}
+                      ? trEn("Cihaz raporu: geçerli", "Device report: valid")
+                      : trEn("Cihaz raporu: geçersiz · alanlar kullanılmıyor", "Device report: invalid · fields are not used")}{" "}
                     · {report.validity_reason}
                   </p>
                   <dl className="api-details">
-                    <dt>Son bildirilen vinç aşaması</dt>
+                    <dt>{trEn("Son bildirilen vinç aşaması", "Last reported winch stage")}</dt>
                     <dd>
                       {usable
-                        ? STAGES[report.winch_stage] || "Bilinmiyor"
-                        : "Bilinmiyor"}
+                        ? STAGES[report.winch_stage] || trEn("Bilinmiyor", "Unknown")
+                        : trEn("Bilinmiyor", "Unknown")}
                     </dd>
-                    <dt>Hedef / gerçek derinlik</dt>
+                    <dt>{trEn("Hedef / gerçek derinlik", "Target / actual depth")}</dt>
                     <dd>
                       {usable
                         ? `${depthText(report.target_depth_m)} / ${depthText(report.actual_depth_m)}`
-                        : "Bilinmiyor"}
+                        : trEn("Bilinmiyor", "Unknown")}
                     </dd>
-                    <dt>İstasyon</dt>
+                    <dt>{trEn("İstasyon", "Station")}</dt>
                     <dd>
                       {usable
-                        ? report.station_id || "Bilinmiyor"
-                        : "Bilinmiyor"}
+                        ? report.station_id || trEn("Bilinmiyor", "Unknown")
+                        : trEn("Bilinmiyor", "Unknown")}
                     </dd>
-                    <dt>Hata kodu</dt>
-                    <dd>{report.error_code || "Bildirilmedi"}</dd>
-                    <dt>Cihaz zamanı</dt>
+                    <dt>{trEn("Hata kodu", "Error code")}</dt>
+                    <dd>{report.error_code || trEn("Bildirilmedi", "Not reported")}</dd>
+                    <dt>{trEn("Cihaz zamanı", "Device time")}</dt>
                     <dd>{timestamp(report.observed_at)}</dd>
-                    <dt>Sunucu alım zamanı</dt>
+                    <dt>{trEn("Sunucu alım zamanı", "Server receipt time")}</dt>
                     <dd>{timestamp(report.received_at)}</dd>
-                    <dt>Oturum / sıra</dt>
+                    <dt>{trEn("Oturum / sıra", "Session / sequence")}</dt>
                     <dd className="telemetry-id">
                       {report.session_id} / {report.sequence}
                     </dd>
                   </dl>
                   <details>
-                    <summary>Orijinal telemetri kaydı ve konum</summary>
+                    <summary>{trEn("Orijinal telemetri kaydı ve konum", "Original telemetry record and position")}</summary>
                     <pre className="api-json">
                       {JSON.stringify(report, null, 2)}
                     </pre>
@@ -152,13 +151,12 @@ export default function TelemetryPanel({ mission }) {
               );
             })}
           </div>
-          <h3>Görev olayları</h3>
+          <h3>{trEn("Görev olayları", "Mission events")}</h3>
           <p>
-            Son {state.data.events.items.length} / {state.data.events.total}{" "}
-            olay · cihaz zamanına göre en yeni önce. Olaylar telemetri
-            güncelliğini yenilemez.
+            {trEn("Son", "Latest")} {state.data.events.items.length} / {state.data.events.total}{" "}
+            {trEn("olay · cihaz zamanına göre en yeni önce. Olaylar telemetri güncelliğini yenilemez.", "events · newest first by device time. Events do not refresh telemetry freshness.")}
           </p>
-          {!state.data.events.items.length && <p>Henüz görev olayı yok.</p>}
+          {!state.data.events.items.length && <p>{trEn("Henüz görev olayı yok.", "No mission events yet.")}</p>}
           <ol className="telemetry-events">
             {state.data.events.items.map((event) => (
               <li key={event.id}>
@@ -168,9 +166,9 @@ export default function TelemetryPanel({ mission }) {
                 — {event.message}
                 <div>
                   {event.device_id} · {timestamp(event.observed_at)} ·{" "}
-                  {event.source === "simulated" ? "Sentetik" : "Cihaz"}
+                  {event.source === "simulated" ? trEn("Sentetik", "Synthetic") : trEn("Cihaz", "Device")}
                 </div>
-                {event.station_id && <div>İstasyon: {event.station_id}</div>}
+                {event.station_id && <div>{trEn("İstasyon:", "Station:")} {event.station_id}</div>}
               </li>
             ))}
           </ol>

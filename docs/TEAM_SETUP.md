@@ -37,6 +37,8 @@ URL'lerdeki şifre URL-encode edilmeli; komutları log/dokümana gerçek sırlar
 
 Sıra: frontend unit → build → PostgreSQL backend testleri → ayrı API ve Vite → Playwright. Sunuculara yalnız yerel doğrulama token/parolası verir, üretim sırrı gerekmez. Varsayılan API 8001 ve Vite 5177; port doluysa başarısız olur, başkasının sunucusunu kapatmaz. `E2E_API_PORT` ve `E2E_FRONTEND_PORT` ile boş port seçin. Sistem Chrome için `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` verilebilir. Başarısızlıkta da kendisinin açtığı süreçleri kapatır. Loglar `validation-logs`, screenshot ve hata bağlamı `test-results` içindedir (gitignored).
 
+Windows bazı portları ayırabilir veya önceki bağlantılar geçici olarak yeniden bağlanmayı engelleyebilir. Unit/build/backend kontrolleri geçtiği halde yalnız tarayıcı sunucusu port kontrolü başarısızsa başka boş portlar seçip `python scripts/verify.py --e2e-only` ile yalnız tarayıcı aşamasını yeniden çalıştırın. Bu seçenek unit/build/backend kontrollerini çalıştırmaz; önceden geçtikleri ayrıca doğrulanmalıdır.
+
 ## CI
 
 `.github/workflows/validate.yml` PR ve main/feat/fix/docs push'larında Node20, Python3.12 ve PostgreSQL16 servisinde **aynı verify komutunu** çalıştırır. Ayrı unit/E2E DB oluşturur, yalnız test kimlik bilgileri kullanır; repo yazma yetkisi veya kullanıcı sırlarına ihtiyaç duymaz. Sonuçlar GitHub Actions/PR Checks'te görünür; yerel test sonucu CI geçti demek değildir. Test log/screenshot'ları 7 gün artefact olarak saklanır.

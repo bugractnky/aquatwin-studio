@@ -1,6 +1,16 @@
+import { trEn, isEnglish } from "./language.js";
 import React, { useEffect, useState } from "react";
 import { planningRequest } from "./planning.js";
 import { PARAMS } from "./model.js";
+
+const STABILITY_LABELS = {
+  get not_evaluated() { return trEn("Değerlendirilmedi", "Not evaluated"); },
+  get insufficient() { return trEn("Yetersiz örnek veya süre", "Insufficient samples or duration"); },
+  get within_declared_threshold() { return trEn("Beyan edilen eşikler içinde", "Within declared thresholds"); },
+  get exceeds_declared_threshold() { return trEn("Beyan edilen eşikler dışında", "Exceeds declared thresholds"); },
+  get numeric_overflow() { return trEn("Sayısal taşma", "Numerical overflow"); },
+};
+const CALIBRATION_OUTCOMES = { get unreviewed() { return trEn("İncelenmedi", "Unreviewed"); }, get pass() { return trEn("Başarılı", "Pass"); }, get fail() { return trEn("Başarısız", "Fail"); } };
 
 export default function QualityReview({ record, operator }) {
   const [data, setData] = useState(null);
@@ -102,17 +112,14 @@ export default function QualityReview({ record, operator }) {
   return (
     <section
       className="quality-review"
-      aria-label="Parametre kalite incelemesi"
+      aria-label={trEn("Parametre kalite incelemesi", "Parameter quality review")}
     >
-      <h3>Parametre kalite incelemesi</h3>
+      <h3>{trEn("Parametre kalite incelemesi", "Parameter quality review")}</h3>
       <p>
-        Ham ölçüm ve ilk kalite beyanı değişmez. Aşağıdaki değerlendirmeler
-        sürümlü saklanır; analiz son değerlendirmeyi kullanır.
+        {trEn("Ham ölçüm ve ilk kalite beyanı değişmez. Aşağıdaki değerlendirmeler sürümlü saklanır; analiz son değerlendirmeyi kullanır.", "The raw measurement and original quality declaration remain unchanged. Reviews are versioned; analysis uses the latest review.")}
       </p>
       <p>
-        Örnek sayısı, pencere süresi ve örnek standart sapması ham veriden
-        hesaplanır. Eşik girilmediyse stabilite kararı üretilmez. Eşiğin
-        karşılanması otomatik ölçüm onayı değildir.
+        {trEn("Örnek sayısı, pencere süresi ve örnek standart sapması ham veriden hesaplanır. Eşik girilmediyse stabilite kararı üretilmez. Eşiğin karşılanması otomatik ölçüm onayı değildir.", "Sample count, window duration and sample standard deviation are calculated from the raw data. No stability decision is generated without declared thresholds. Meeting a threshold does not automatically approve a measurement.")}
       </p>
       {error && (
         <p role="alert" className="notice warning">
@@ -124,17 +131,17 @@ export default function QualityReview({ record, operator }) {
         disabled={busy}
         onClick={() => setAttempt((v) => v + 1)}
       >
-        Kaliteyi yeniden yükle
+        {trEn("Kaliteyi yeniden yükle", "Reload quality")}
       </button>
       {data && (
         <>
-          <p>Değerlendirme sürümü {data.revision}</p>
+          <p>{trEn("Değerlendirme sürümü", "Review revision")} {data.revision}</p>
           <form onSubmit={save}>
             <fieldset
               disabled={busy || loading || !operator.session.authenticated}
             >
               <label>
-                Kaydı giren kişi (beyan)
+                {trEn("Kaydı giren kişi (beyan)", "Recorded by (self-reported)")}
                 <input
                   required
                   maxLength={120}
@@ -149,25 +156,25 @@ export default function QualityReview({ record, operator }) {
                     {record.packet.parameters[key].sensor_id}
                   </legend>
                   <p>
-                    n={data.summaries[key].n} · süre=
-                    {data.summaries[key].duration_s ?? "yok"} sn · SD=
-                    {data.summaries[key].sample_sd?.toFixed(4) ?? "yok"} ·{" "}
-                    {data.summaries[key].stability}
+                    n={data.summaries[key].n} {trEn("· süre=", "· duration=")}
+                    {data.summaries[key].duration_s ?? trEn("yok", "not available")} {trEn("sn · SD=", "s · SD=")}
+                    {data.summaries[key].sample_sd?.toFixed(4) ?? trEn("yok", "not available")} ·{" "}
+                    {STABILITY_LABELS[data.summaries[key].stability] || data.summaries[key].stability}
                   </p>
                   <label>
-                    Karar · {PARAMS[key].label}
+                    {trEn("Karar ·", "Decision ·")} {PARAMS[key].label}
                     <select
                       value={row.status}
                       onChange={(e) => update(key, "status", e.target.value)}
                     >
-                      <option value="unreviewed">İncelenmedi</option>
-                      <option value="valid">Geçerli</option>
-                      <option value="unstable">Kararsız</option>
-                      <option value="invalid">Geçersiz</option>
+                      <option value="unreviewed">{trEn("İncelenmedi", "Unreviewed")}</option>
+                      <option value="valid">{trEn("Geçerli", "Valid")}</option>
+                      <option value="unstable">{trEn("Kararsız", "Unstable")}</option>
+                      <option value="invalid">{trEn("Geçersiz", "Invalid")}</option>
                     </select>
                   </label>
                   <label>
-                    Gerekçe · {PARAMS[key].label}
+                    {trEn("Gerekçe ·", "Reason ·")} {PARAMS[key].label}
                     <input
                       required
                       maxLength={1000}
@@ -176,14 +183,14 @@ export default function QualityReview({ record, operator }) {
                     />
                   </label>
                   <label>
-                    Kalibrasyon · {PARAMS[key].label}
+                    {trEn("Kalibrasyon ·", "Calibration ·")} {PARAMS[key].label}
                     <select
                       value={row.calibration_id}
                       onChange={(e) =>
                         update(key, "calibration_id", e.target.value)
                       }
                     >
-                      <option value="">Bağlanmadı</option>
+                      <option value="">{trEn("Bağlanmadı", "Not linked")}</option>
                       {calibrations
                         .filter(
                           (c) =>
@@ -194,7 +201,7 @@ export default function QualityReview({ record, operator }) {
                         )
                         .map((c) => (
                           <option key={c.id} value={c.id}>
-                            {c.id} · {c.outcome} · {c.performed_at}
+                            {c.id} · {CALIBRATION_OUTCOMES[c.outcome] || c.outcome} · {c.performed_at}
                           </option>
                         ))}
                     </select>
@@ -207,16 +214,16 @@ export default function QualityReview({ record, operator }) {
                         update(key, "useThresholds", e.target.checked)
                       }
                     />{" "}
-                    Beyan edilen stabilite eşiği kullan · {PARAMS[key].label}
+                    {trEn("Beyan edilen stabilite eşiği kullan ·", "Use declared stability thresholds ·")} {PARAMS[key].label}
                   </label>
                   {row.useThresholds && (
                     <div className="quality-fields">
                       {[
-                        ["min_samples", "Asgari örnek sayısı", 2, 1],
-                        ["min_duration_s", "Asgari süre (sn)", 0, "any"],
+                        ["min_samples", trEn("Asgari örnek sayısı", "Minimum sample count"), 2, 1],
+                        ["min_duration_s", trEn("Asgari süre (sn)", "Minimum duration (s)"), 0, "any"],
                         [
                           "max_sd",
-                          `Azami SD (${PARAMS[key].unit || "birimsiz"})`,
+                          (isEnglish() ? `Maximum SD (${PARAMS[key].unit || "dimensionless"})` : `Azami SD (${PARAMS[key].unit || "birimsiz"})`),
                           0,
                           "any",
                         ],
@@ -234,7 +241,7 @@ export default function QualityReview({ record, operator }) {
                         </label>
                       ))}
                       <label>
-                        Eşiğin dayanağı
+                        {trEn("Eşiğin dayanağı", "Threshold rationale")}
                         <input
                           required
                           value={row.rationale}
@@ -248,20 +255,18 @@ export default function QualityReview({ record, operator }) {
                 </fieldset>
               ))}
               <button className="btn primary" type="submit">
-                Kalite değerlendirmesini kaydet
+                {trEn("Kalite değerlendirmesini kaydet", "Save quality review")}
               </button>
             </fieldset>
           </form>
           {!operator.session.authenticated && (
-            <p>Düzenleme için operatör girişi gerekir.</p>
+            <p>{trEn("Düzenleme için operatör girişi gerekir.", "Sign in as an operator to edit.")}</p>
           )}
           <p>
-            Kalibrasyon listesinde son 200 kayıt gösterilir. Uygun
-            sensör/parametre/kaynak eşleşse bile tarih ve sonuç sunucuda ayrıca
-            doğrulanır.
+            {trEn("Kalibrasyon listesinde son 200 kayıt gösterilir. Uygun sensör/parametre/kaynak eşleşse bile tarih ve sonuç sunucuda ayrıca doğrulanır.", "The calibration list shows the latest 200 records. Even when the sensor, parameter and source match, the server also verifies the date and outcome.")}
           </p>
           <details>
-            <summary>Değerlendirme geçmişi ve ham istatistik özeti</summary>
+            <summary>{trEn("Değerlendirme geçmişi ve ham istatistik özeti", "Review history and raw-sample statistics")}</summary>
             <pre className="api-json">{JSON.stringify(data, null, 2)}</pre>
           </details>
         </>
@@ -328,18 +333,15 @@ function CalibrationForm({ record, csrf, onSaved }) {
   }
   return (
     <details>
-      <summary>Yeni kalibrasyon kaydı ekle</summary>
+      <summary>{trEn("Yeni kalibrasyon kaydı ekle", "Add a calibration record")}</summary>
       <p>
-        Gerçek kalibrasyon yapıldıysa gerçek kayıt girin. Sentetik görevde kayıt
-        da sentetik işaretlenir. Buradaki kayıt ölçüm değerlerini otomatik
-        düzeltmez. Kaydedilen kayıt değiştirilemez; düzeltme için yeni kayıt
-        gerekir.
+        {trEn("Gerçek kalibrasyon yapıldıysa gerçek kayıt girin. Sentetik görevde kayıt da sentetik işaretlenir. Buradaki kayıt ölçüm değerlerini otomatik düzeltmez. Kaydedilen kayıt değiştirilemez; düzeltme için yeni kayıt gerekir.", "Enter a real record only after performing a real calibration. Records for synthetic missions are also marked synthetic. This record does not automatically correct measurement values. Saved records are immutable; corrections require a new record.")}
       </p>
       {error && <p role="alert">{error}</p>}
       <form onSubmit={save}>
         <fieldset disabled={busy}>
           <label>
-            Kalibrasyon parametresi
+            {trEn("Kalibrasyon parametresi", "Calibration parameter")}
             <select
               value={param}
               onChange={(e) => {
@@ -355,39 +357,39 @@ function CalibrationForm({ record, csrf, onSaved }) {
             </select>
           </label>
           <label>
-            Uygulanma zamanı (yerel)
+            {trEn("Uygulanma zamanı (yerel)", "Performed at (local time)")}
             <input required name="performed" type="datetime-local" />
           </label>
           <label>
-            Geçerlilik sonu (yerel, isteğe bağlı)
+            {trEn("Geçerlilik sonu (yerel, isteğe bağlı)", "Expires at (local time, optional)")}
             <input name="expires" type="datetime-local" />
           </label>
           <label>
-            Prosedür ve referans malzeme
+            {trEn("Prosedür ve referans malzeme", "Procedure and reference material")}
             <input required name="procedure" maxLength={2000} />
           </label>
           <label>
-            Kalibrasyonu kaydeden (beyan)
+            {trEn("Kalibrasyonu kaydeden (beyan)", "Calibration recorded by (self-reported)")}
             <input required name="person" maxLength={120} />
           </label>
           <label>
-            Kalibrasyon sonucu
+            {trEn("Kalibrasyon sonucu", "Calibration outcome")}
             <select name="outcome">
-              <option value="unreviewed">İncelenmedi</option>
-              <option value="pass">Başarılı</option>
-              <option value="fail">Başarısız</option>
+              <option value="unreviewed">{trEn("İncelenmedi", "Unreviewed")}</option>
+              <option value="pass">{trEn("Başarılı", "Pass")}</option>
+              <option value="fail">{trEn("Başarısız", "Fail")}</option>
             </select>
           </label>
           <label>
-            Referans değeri
+            {trEn("Referans değeri", "Reference value")}
             <input required type="number" step="any" name="reference" />
           </label>
           <label>
-            Gözlenen değer
+            {trEn("Gözlenen değer", "Observed value")}
             <input required type="number" step="any" name="observed" />
           </label>
           <button className="btn" type="submit">
-            Kalibrasyonu kaydet
+            {trEn("Kalibrasyonu kaydet", "Save calibration")}
           </button>
         </fieldset>
       </form>

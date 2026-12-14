@@ -1,15 +1,25 @@
+import { trEn, isEnglish } from "./language.js";
 // Boundary between the versioned API contract and the existing chart/table model.
 const UNITS = { temp: "degC", ph: "1", do: "mg/L", ec: "uS/cm", turb: "NTU" };
 export const QUALITY_LABELS = {
-  ok: "Geçerli",
-  unstable: "Kararsız",
-  invalid: "Geçersiz",
-  unreviewed: "İncelenmedi",
+  get ok() { return trEn("Geçerli", "Valid"); },
+  get unstable() { return trEn("Kararsız", "Unstable"); },
+  get invalid() { return trEn("Geçersiz", "Invalid"); },
+  get unreviewed() { return trEn("İncelenmedi", "Unreviewed"); },
 };
+// Render known generated fixture names in English without changing API/audit data.
+export function displayMissionName(name) {
+  if (!isEnglish() || typeof name !== "string") return name;
+  const research = /^Sentetik araştırma \| (\d{4}-\d{2})$/.exec(name);
+  if (research) return `Synthetic research | ${research[1]}`;
+  return name === "Kurulum kontrolu - sentetik"
+    ? "Installation check - synthetic"
+    : name;
+}
 export function formatReading(value, digits = 1, unit = "") {
   return Number.isFinite(value)
     ? `${value.toFixed(digits)}${unit ? ` ${unit}` : ""}`
-    : "Ölçülmedi";
+    : trEn("Ölçülmedi", "Not measured");
 }
 export function toDisplayRecord(packet) {
   if (
@@ -20,7 +30,7 @@ export function toDisplayRecord(packet) {
     !Number.isFinite(packet.actual_depth_m) ||
     !Number.isFinite(Date.parse(packet.measured_at))
   ) {
-    throw new Error("API ölçüm biçimi desteklenmiyor.");
+    throw new Error(trEn("API ölçüm biçimi desteklenmiyor.", "The API measurement format is not supported."));
   }
   const record = {
     id: packet.id,
@@ -47,7 +57,7 @@ export function toDisplayRecord(packet) {
   for (const [key, unit] of Object.entries(UNITS)) {
     const p = packet.parameters[key];
     if (p && (p.unit !== unit || !Number.isFinite(p.value)))
-      throw new Error(`API ${key} birimi veya değeri geçersiz.`);
+      throw new Error((isEnglish() ? `The API ${key} unit or value is invalid.` : `API ${key} birimi veya değeri geçersiz.`));
     record[key] = p?.value ?? null;
   }
   return record;
@@ -77,22 +87,22 @@ export async function getAllPages(path, signal) {
         },
       );
       if (!response.ok)
-        throw new Error(`API isteği başarısız (${response.status}).`);
+        throw new Error((isEnglish() ? `The API request failed (${response.status}).` : `API isteği başarısız (${response.status}).`));
       const page = await response.json();
       if (
         !Array.isArray(page.items) ||
         !Number.isInteger(page.total) ||
         page.total < 0
       )
-        throw new Error("API yanıtı geçersiz.");
+        throw new Error(trEn("API yanıtı geçersiz.", "The API response is invalid."));
       items.push(...page.items);
       if (items.length >= page.total) return items;
-      if (!page.items.length) throw new Error("API sayfalaması tamamlanamadı.");
+      if (!page.items.length) throw new Error(trEn("API sayfalaması tamamlanamadı.", "API pagination could not be completed."));
     } catch (error) {
       if (signal.aborted) throw error;
       throw new Error(
         error.name === "AbortError"
-          ? "API yanıtı zaman aşımına uğradı."
+          ? trEn("API yanıtı zaman aşımına uğradı.", "The API response timed out.")
           : error.message,
       );
     } finally {
@@ -100,6 +110,6 @@ export async function getAllPages(path, signal) {
     }
   }
   throw new Error(
-    "Bu görünüm 10.000 kayıt sınırına ulaştı; görev verisini daraltın.",
+    trEn("Bu görünüm 10.000 kayıt sınırına ulaştı; görev verisini daraltın.", "This view reached the 10,000-record limit; narrow the mission data."),
   );
 }

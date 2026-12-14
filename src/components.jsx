@@ -1,3 +1,4 @@
+import { trEn, isEnglish } from "./language.js";
 import { formatReading, QUALITY_LABELS } from "./api.js";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -43,7 +44,7 @@ export function Badge({ quality = "ok", children }) {
       ) : quality === "unstable" ? (
         <AlertTriangle size={15} />
       ) : null}
-      {children || QUALITY_LABELS[quality] || "İncelenmedi"}
+      {children || QUALITY_LABELS[quality] || trEn("İncelenmedi", "Unreviewed")}
     </span>
   );
 }
@@ -82,7 +83,7 @@ export function Dialog({ title, children, onClose, className = "" }) {
         <h2 id="dialog-title">{title}</h2>
         <button
           className="icon-btn"
-          aria-label="Pencereyi kapat"
+          aria-label={trEn("Pencereyi kapat", "Close dialog")}
           onClick={onClose}
         >
           <X size={20} />
@@ -111,20 +112,19 @@ export function Profile({ records, param, station }) {
     <section className="panel profile-panel">
       <div className="panel-head">
         <div>
-          <h2>Dikey profil · {station}</h2>
+          <h2>{trEn("Dikey profil ·", "Vertical profile ·")} {station}</h2>
           <p>
-            {p.label} / derinlik · {rows.length}/{targets(st).length} hedef
-            ölçüldü
+            {p.label} {trEn("/ derinlik ·", "/ depth ·")} {rows.length}/{targets(st).length} {trEn("hedef ölçüldü", "targets measured")}
           </p>
         </div>
-        <span className="chip">Dip: {st.bottom.toFixed(1)} m</span>
+        <span className="chip">{trEn("Dip:", "Bottom:")} {st.bottom.toFixed(1)} m</span>
       </div>
       <svg
         ref={plotRef}
         viewBox={`0 0 ${W} ${H}`}
         className="profile-svg"
         role="img"
-        aria-label={`${station} istasyonu profili. ${rows.map((r) => `${r.depth} metre: ${r[param]} ${p.unit}`).join("; ") || "Henüz veri yok"}.`}
+        aria-label={(isEnglish() ? `Station ${station} profile. ${rows.map((r) => `${r.depth} metres: ${r[param]} ${p.unit}`).join("; ") || "No data yet"}.` : `${station} istasyonu profili. ${rows.map((r) => `${r.depth} metre: ${r[param]} ${p.unit}`).join("; ") || "Henüz veri yok"}.`)}
       >
         {Array.from({ length: Math.ceil(st.bottom) + 1 }, (_, d) => (
           <g key={d}>
@@ -179,13 +179,13 @@ export function Profile({ records, param, station }) {
         ))}
         {!rows.length && (
           <text x={W / 2} y={H / 2} textAnchor="middle">
-            Bu istasyonda henüz ölçüm yok
+            {trEn("Bu istasyonda henüz ölçüm yok", "No measurements at this station yet")}
           </text>
         )}
       </svg>
       <div className="panel-foot">
-        Noktalar ölçümdür; çizgi yalnızca noktaları birleştirir. Yatay eksen:{" "}
-        {p.label} {p.unit && `(${p.unit})`}. Derinlik aşağı doğru artar.
+        {trEn("Noktalar ölçümdür; çizgi yalnızca noktaları birleştirir. Yatay eksen:", "Points are measurements; the line only connects them. Horizontal axis:")}{" "}
+        {p.label} {p.unit && `(${p.unit})`}{trEn(". Derinlik aşağı doğru artar.", ". Depth increases downward.")}
       </div>
     </section>
   );
@@ -193,7 +193,7 @@ export function Profile({ records, param, station }) {
 export function RecordDetail({ record: r, onClose }) {
   return (
     <Dialog
-      title={`${r.station} · ${r.depth.toFixed(1)} m ölçümü`}
+      title={(isEnglish() ? `${r.station} · ${r.depth.toFixed(1)} m measurement` : `${r.station} · ${r.depth.toFixed(1)} m ölçümü`)}
       onClose={onClose}
       className="record-dialog"
     >
@@ -205,40 +205,44 @@ export function RecordDetail({ record: r, onClose }) {
         <p className="record-id">{r.id}</p>
         <dl className="detail-grid">
           <div>
-            <dt>Ölçüm zamanı</dt>
+            <dt>{trEn("Ölçüm zamanı", "Measurement time")}</dt>
             <dd>
-              {new Date(r.time).toLocaleString("tr-TR", {
+              {new Date(r.time).toLocaleString(trEn("tr-TR", "en-GB"), {
                 timeZone: "Europe/Istanbul",
               })}{" "}
               TRT
             </dd>
           </div>
           <div>
-            <dt>Konum (yerel metre)</dt>
+            <dt>{trEn("Konum (yerel metre)", "Position (local metres)")}</dt>
             <dd>
-              x {r.x} · kuzey {r.z}
+              x {r.x} {trEn("· kuzey", "· north")} {r.z}
             </dd>
           </div>
           <div>
-            <dt>Sensör / örnek</dt>
+            <dt>{trEn("Sensör / örnek", "Sensor / samples")}</dt>
             <dd>
-              {r.sensor} · {r.n} örnek
+              {r.sensor} · {r.n} {trEn("örnek", "samples")}
             </dd>
           </div>
           <div>
-            <dt>DO standart sapması</dt>
+            <dt>{trEn("DO standart sapması", "DO standard deviation")}</dt>
             <dd>{r.do_sd.toFixed(2)} mg/L</dd>
           </div>
         </dl>
         <div className={`notice ${r.quality === "ok" ? "info" : "warning"}`}>
           <strong>
             {r.quality === "ok"
-              ? "Kalite kontrolü geçti"
-              : "Modelden hariç tutuldu"}
+              ? trEn("Kalite kontrolü geçti", "Passed quality control")
+              : trEn("Modelden hariç tutuldu", "Excluded from model")}
           </strong>
-          <p>{r.reason}</p>
+          <p>{r.reason === "30 örneklik sentetik pencere stabil."
+            ? trEn(r.reason, "The 30-sample synthetic window is stable.")
+            : r.reason === "DO standart sapması demo sınırını aştı (0,30 mg/L)."
+              ? trEn(r.reason, "DO standard deviation exceeded the demo limit (0.30 mg/L).")
+              : r.reason}</p>
         </div>
-        <h3>Sensör değerleri</h3>
+        <h3>{trEn("Sensör değerleri", "Sensor values")}</h3>
         <div className="sensor-grid">
           {Object.entries(PARAMS).map(([k, p]) => (
             <div key={k}>
@@ -249,20 +253,20 @@ export function RecordDetail({ record: r, onClose }) {
             </div>
           ))}
         </div>
-        <h3>Ham DO penceresi</h3>
+        <h3>{trEn("Ham DO penceresi", "Raw DO window")}</h3>
         <RawChart raw={r.raw} mean={r.do} />
         <p className="caption">
-          30 sentetik örnek · örnek indisleri, gerçek cihaz akışı değil.
+          {trEn("30 sentetik örnek · örnek indisleri, gerçek cihaz akışı değil.", "30 synthetic samples · sample indices, not an actual device stream.")}
         </p>
         <details>
-          <summary>Ham örnek tablosunu göster</summary>
+          <summary>{trEn("Ham örnek tablosunu göster", "Show raw sample table")}</summary>
           <div className="raw-scroll">
             <table>
               <thead>
                 <tr>
-                  <th scope="col">Örnek</th>
+                  <th scope="col">{trEn("Örnek", "Sample")}</th>
                   <th scope="col">DO (mg/L)</th>
-                  <th scope="col">Sıcaklık (°C)</th>
+                  <th scope="col">{trEn("Sıcaklık (°C)", "Temperature (°C)")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -277,20 +281,21 @@ export function RecordDetail({ record: r, onClose }) {
             </table>
           </div>
         </details>
-        <h3>Kalibrasyon</h3>
-        <p>{r.calibration}</p>
+        <h3>{trEn("Kalibrasyon", "Calibration")}</h3>
+        <p>{r.calibration === "CAL-DEMO-03 · 03 Kasım 2026 · sentetik"
+          ? trEn(r.calibration, "CAL-DEMO-03 · 03 November 2026 · synthetic")
+          : r.calibration}</p>
         <p className="caption">
-          Değerler ve kalibrasyon metaverisi simülasyondur. Saha doğrulaması
-          yapılmamıştır.
+          {trEn("Değerler ve kalibrasyon metaverisi simülasyondur. Saha doğrulaması yapılmamıştır.", "Values and calibration metadata are simulated. No field validation has been performed.")}
         </p>
       </div>
       <div className="dialog-actions">
         <button className="btn" onClick={() => downloadRecords([r], r.id)}>
           <Download size={17} />
-          Bu kaydı indir
+          {trEn("Bu kaydı indir", "Download this record")}
         </button>
         <button className="btn primary" onClick={onClose}>
-          Kapat
+          {trEn("Kapat", "Close")}
         </button>
       </div>
     </Dialog>
@@ -305,7 +310,7 @@ function RawChart({ raw = [], mean }) {
       ref={plotRef}
       viewBox={`0 0 ${width} 150`}
       role="img"
-      aria-label={`Ham DO değerleri ${min.toFixed(2)} ile ${max.toFixed(2)} mg/L arasında.`}
+      aria-label={(isEnglish() ? `Raw DO values range from ${min.toFixed(2)} to ${max.toFixed(2)} mg/L.` : `Ham DO değerleri ${min.toFixed(2)} ile ${max.toFixed(2)} mg/L arasında.`)}
       className="raw-chart"
     >
       <text x="4" y="17">
@@ -351,74 +356,73 @@ export function RecordsTable({
     });
   }
   const heads = [
-    ["station", "İstasyon"],
-    ["time", "Zaman · TRT"],
-    ["depth", "Derinlik"],
-    ["temp", "Sıcaklık"],
+    ["station", trEn("İstasyon", "Station")],
+    ["time", trEn("Zaman · TRT", "Time · TRT")],
+    ["depth", trEn("Derinlik", "Depth")],
+    ["temp", trEn("Sıcaklık", "Temperature")],
     ["ph", "pH"],
     ["do", "DO"],
-    ["ec", "İletkenlik"],
-    ["turb", "Bulanıklık"],
-    ["quality", "Kalite"],
+    ["ec", trEn("İletkenlik", "Conductivity")],
+    ["turb", trEn("Bulanıklık", "Turbidity")],
+    ["quality", trEn("Kalite", "Quality")],
   ];
   return (
     <section className="panel records-panel">
       <div className="panel-head">
         <div>
           <h2>
-            Ölçüm kayıtları{" "}
+            {trEn("Ölçüm kayıtları", "Measurement records")}{" "}
             <span className="chip">
               {rows.length}/{records.length}
             </span>
           </h2>
           <p>
-            Bir kaydı açarak ham pencereyi, kalibrasyonu ve kalite nedenini
-            inceleyin.
+            {trEn("Bir kaydı açarak ham pencereyi, kalibrasyonu ve kalite nedenini inceleyin.", "Open a record to inspect its raw window, calibration and quality reason.")}
           </p>
         </div>
         <button
           className="btn"
           onClick={() => {
-            downloadRecords(rows, `${missionName}-filtreli`);
-            notify(`${rows.length} filtrelenmiş kayıt indirildi.`);
+            downloadRecords(rows, (isEnglish() ? `${missionName}-filtered` : `${missionName}-filtreli`));
+            notify((isEnglish() ? `${rows.length} filtered records downloaded.` : `${rows.length} filtrelenmiş kayıt indirildi.`));
           }}
           disabled={!rows.length}
         >
           <Download size={17} />
-          {rows.length} kaydı indir
+          {rows.length} {trEn("kaydı indir", "records to download")}
         </button>
       </div>
       <div className="table-filters">
         <label>
-          Ölçüm ara
+          {trEn("Ölçüm ara", "Search measurements")}
           <input
             type="search"
             value={filters.query || ""}
-            placeholder="İstasyon, kayıt veya derinlik"
+            placeholder={trEn("İstasyon, kayıt veya derinlik", "Station, record or depth")}
             onChange={(e) => setFilters({ ...filters, query: e.target.value })}
           />
         </label>
         <label>
-          İstasyon
+          {trEn("İstasyon", "Station")}
           <select
             value={filters.station || "all"}
             onChange={(e) =>
               setFilters({ ...filters, station: e.target.value })
             }
           >
-            <option value="all">Tüm istasyonlar</option>
+            <option value="all">{trEn("Tüm istasyonlar", "All stations")}</option>
             {stationOptions.map((s) => (
               <option key={s.id}>{s.id}</option>
             ))}
           </select>
         </label>
         <label>
-          Derinlik
+          {trEn("Derinlik", "Depth")}
           <select
             value={filters.depth || "all"}
             onChange={(e) => setFilters({ ...filters, depth: e.target.value })}
           >
-            <option value="all">Tüm derinlikler</option>
+            <option value="all">{trEn("Tüm derinlikler", "All depths")}</option>
             {depthOptions.map((d) => (
               <option key={d} value={d}>
                 {d} m
@@ -427,34 +431,33 @@ export function RecordsTable({
           </select>
         </label>
         <label>
-          Kalite
+          {trEn("Kalite", "Quality")}
           <select
             value={filters.quality || "all"}
             onChange={(e) =>
               setFilters({ ...filters, quality: e.target.value })
             }
           >
-            <option value="all">Tüm durumlar</option>
-            <option value="ok">Geçerli</option>
-            <option value="unstable">Kararsız</option>
-            <option value="unreviewed">İncelenmedi</option>
-            <option value="invalid">Geçersiz</option>
+            <option value="all">{trEn("Tüm durumlar", "All statuses")}</option>
+            <option value="ok">{trEn("Geçerli", "Valid")}</option>
+            <option value="unstable">{trEn("Kararsız", "Unstable")}</option>
+            <option value="unreviewed">{trEn("İncelenmedi", "Unreviewed")}</option>
+            <option value="invalid">{trEn("Geçersiz", "Invalid")}</option>
           </select>
         </label>
         <button className="btn subtle" onClick={() => setFilters({})}>
-          Filtreleri temizle
+          {trEn("Filtreleri temizle", "Clear filters")}
         </button>
       </div>
       <div
         className="table-wrap"
         tabIndex="0"
         role="region"
-        aria-label="Yatay kaydırılabilir ölçüm tablosu"
+        aria-label={trEn("Yatay kaydırılabilir ölçüm tablosu", "Horizontally scrollable measurement table")}
       >
         <table>
           <caption className="sr-only">
-            {missionName}: {rows.length} filtrelenmiş ölçüm. Kayıt aç düğmesi
-            ayrıntıları gösterir.
+            {missionName}: {rows.length} {trEn("filtrelenmiş ölçüm. Kayıt aç düğmesi ayrıntıları gösterir.", "filtered measurements. Use Open record to show details.")}
           </caption>
           <thead>
             <tr>
@@ -482,7 +485,7 @@ export function RecordsTable({
                   </button>
                 </th>
               ))}
-              <th scope="col">Ayrıntı</th>
+              <th scope="col">{trEn("Ayrıntı", "Details")}</th>
             </tr>
           </thead>
           <tbody>
@@ -493,7 +496,7 @@ export function RecordsTable({
               >
                 <th scope="row">{r.station}</th>
                 <td>
-                  {new Date(r.time).toLocaleTimeString("tr-TR", {
+                  {new Date(r.time).toLocaleTimeString(trEn("tr-TR", "en-GB"), {
                     timeZone: "Europe/Istanbul",
                   })}
                 </td>
@@ -509,10 +512,10 @@ export function RecordsTable({
                 <td>
                   <button
                     className="btn small"
-                    aria-label={`${r.station} ${r.depth} metre ${r.id} kaydını aç`}
+                    aria-label={(isEnglish() ? `Open record ${r.id} at ${r.station}, ${r.depth} metres` : `${r.station} ${r.depth} metre ${r.id} kaydını aç`)}
                     onClick={() => onSelect(r)}
                   >
-                    Kaydı aç
+                    {trEn("Kaydı aç", "Open record")}
                   </button>
                 </td>
               </tr>
@@ -522,16 +525,15 @@ export function RecordsTable({
       </div>
       {!rows.length && (
         <div className="empty-state">
-          <strong>Eşleşen ölçüm bulunamadı</strong>
+          <strong>{trEn("Eşleşen ölçüm bulunamadı", "No matching measurements")}</strong>
           <p>
-            Bu filtrelerde {filters.quality === "unstable" ? "kararsız " : ""}
-            kayıt yok. Filtreleri temizleyerek bütün ölçümlere dönebilirsiniz.
+            {trEn("Bu filtrelerde", "For these filters,")} {filters.quality === "unstable" ? trEn("kararsız ", "unstable ") : ""}
+            {trEn("kayıt yok. Filtreleri temizleyerek bütün ölçümlere dönebilirsiniz.", "records were found. Clear the filters to view all measurements.")}
           </p>
         </div>
       )}
       <div className="panel-foot">
-        Saatler Türkiye saati (UTC+3); CSV zamanları ISO UTC olarak korunur.
-        Kararsız ölçümler interpolasyona katılmaz.
+        {trEn("Saatler Türkiye saati (UTC+3); CSV zamanları ISO UTC olarak korunur. Kararsız ölçümler interpolasyona katılmaz.", "Times use Türkiye time (UTC+3); CSV timestamps remain ISO UTC. Unstable measurements are excluded from interpolation.")}
       </div>
     </section>
   );

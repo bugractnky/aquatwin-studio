@@ -97,6 +97,10 @@ Her bağlantı gerçek arayüzün tam uzunluktaki ekran görüntüsünü açar.
 
 [Simülatör ve kalıcı kuyruk](docs/SIMULATOR.md) → [kalite/kalibrasyon incelemesi](docs/QUALITY.md) → [API IDW, profil ve görev karşılaştırması](docs/API_ANALYSIS.md). [Ekip kurulumu ve CI](docs/TEAM_SETUP.md), [gerçek doğrulama kaydı](docs/VALIDATION_PRE_HARDWARE.md). Gerçek sensör eşikleri, harita/batimetri ve fiziksel kontrol donanım/saha verisi bekler.
 
+API alanındaki **Araştırma ve 4D analiz** bölümü, açıkça seçilen aynı kaynak türündeki kalıcı verilerden IDW–Gaussian Process karşılaştırması, model standart sapması, istasyon dışarıda bırakmalı doğrulama, örnekleme adayları ve gözlenen UTC dönemlerinden 2D/3D tarihsel inceleme sağlar. İstatistiksel aralıklar model varsayımlarına koşulludur; saha güveni olarak sunulmaz. [Araştırma sözleşmesi](docs/RESEARCH_API.md) · [Yeni doğrulama kaydı ve kalan işler](docs/VALIDATION_RESEARCH.md).
+
+Donanım olmadan örnek veri için `backend/send_research_fixture.py` açıkça sentetik, sabit UUID'li aylık görevler üretir. Bu veriler gerçek METU-NCC koordinatlarını, sensör kalibrasyonunu veya bir yıllık saha ölçümünü temsil etmez. Backend ile aynı ingest token yalnız gönderici ortamında yüklüyken `python backend/send_research_fixture.py --months 12` çalıştırın; API alanında sentetik görevleri seçin. Yerel PostgreSQL yedeği `python scripts/backup.py` ile oluşturulabilir; sırlar veya yedek arşivleri repoya eklenmez.
+
 ## Hızlı başlangıç
 
 ### Gereksinimler
@@ -204,7 +208,7 @@ Gerçek batimetri, doğrulanmış GNSS dönüşümü, fiziksel sensör kalibrasy
 
 ## Doğrulama
 
-Frontend birim test paketi **16 kontrol** içerir; mevcut demo/model kontrollerine eksik parametre, koordinat referansı, API birim doğrulama ve görev ayrımı eklendi:
+Frontend birim test paketi **21 kontrol** içerir; demo/model kontrolleri yanında eksik parametre, koordinat referansı, API birimleri, görev ayrımı ve araştırma zaman/ızgara sınırları doğrulanır:
 
 - Açık ve koyu temada temel semantik metin renklerinin karşıtlığı.
 - Dip mesafesi, toplama öncesi hareket engeli ve doğru görev bitişi.
@@ -220,7 +224,7 @@ Bu kontroller tam WCAG uygunluğu, saha güvenliği veya gerçek kullanıcı ba�
 
 [API çalışma alanı ekranı](docs/images/api-workspace.png) · [Doğrulama kaydı](docs/VALIDATION_MEASUREMENT_API.md)
 
-PostgreSQL üzerinde 56 backend testi ve gerçek API/veritabanına bağlanan 7 Playwright tarayıcı senaryosu bulunur. Kurulum ve ayrı test veritabanı ayrıntıları [backend/README.md](backend/README.md) içinde. E2E testleri yalnız sentetik görev oluşturur; fiziksel cihaza komut göndermez.
+PostgreSQL/backend paketi 81 test ve gerçek API/veritabanına bağlanan 8 Playwright tarayıcı senaryosu içerir. Kurulum ve ayrı test veritabanı ayrıntıları [backend/README.md](backend/README.md) içinde. E2E testleri yalnız sentetik görev oluşturur; fiziksel cihaza komut göndermez. Güncel yerel araştırma doğrulaması [VALIDATION_RESEARCH.md](docs/VALIDATION_RESEARCH.md) içinde kaydedilir.
 
 ```bash
 # API ve Vite (5176) açıkken, token API ile aynı olmalı:
@@ -248,3 +252,9 @@ Cividis ve RdBu_r renk tabloları Matplotlib'den türetilmiştir. Atıf, lisans 
 <div align="center">
 <sub>METU NCC · ESC 491 / 492 · AquaTwin araştırma prototipi</sub>
 </div>
+
+## Türkçe / English
+
+Üst çubuktaki **Dil** menüsünden Türkçe veya English seçin. Tercih bu tarayıcıda saklanır. Dil değişikliği görevleri, ölçümleri ve serbest metinleri değiştirmez.
+
+Use the **Language** menu in the demo or API workspace to switch between Türkçe and English. Turkish is the initial default. Each browser stores its own preference. Technical API output, raw logs, exported data and user entries keep their original values.

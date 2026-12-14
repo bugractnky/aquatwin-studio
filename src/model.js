@@ -1,8 +1,9 @@
+import { trEn } from "./language.js";
 import { CIVIDIS, DIVERGING } from "./palettes.js";
 export const PARAMS = {
   do: {
-    label: "Çözünmüş oksijen",
-    short: "Oksijen",
+    get label() { return trEn("Çözünmüş oksijen", "Dissolved oxygen"); },
+    get short() { return trEn("Oksijen", "Oxygen"); },
     unit: "mg/L",
     min: 0,
     max: 12,
@@ -10,8 +11,8 @@ export const PARAMS = {
     delta: 4,
   },
   temp: {
-    label: "Su sıcaklığı",
-    short: "Sıcaklık",
+    get label() { return trEn("Su sıcaklığı", "Water temperature"); },
+    get short() { return trEn("Sıcaklık", "Temperature"); },
     unit: "°C",
     min: 15,
     max: 30,
@@ -28,8 +29,8 @@ export const PARAMS = {
     delta: 1,
   },
   ec: {
-    label: "İletkenlik",
-    short: "İletkenlik",
+    get label() { return trEn("İletkenlik", "Conductivity"); },
+    get short() { return trEn("İletkenlik", "Conductivity"); },
     unit: "µS/cm",
     min: 450,
     max: 850,
@@ -37,8 +38,8 @@ export const PARAMS = {
     delta: 150,
   },
   turb: {
-    label: "Bulanıklık",
-    short: "Bulanıklık",
+    get label() { return trEn("Bulanıklık", "Turbidity"); },
+    get short() { return trEn("Bulanıklık", "Turbidity"); },
     unit: "NTU",
     min: 0,
     max: 25,
@@ -50,14 +51,14 @@ export const SETTLE = 5,
   WINDOW = 3,
   CLEARANCE = 0.4;
 export const PHASES = {
-  ready: "Başlatılmaya hazır",
-  lowering: "Sensör indiriliyor",
-  settling: "Sensör stabilize oluyor",
-  measuring: "Ölçüm alınıyor",
-  retracting: "Sensör toplanıyor",
-  transit: "Sonraki istasyona ilerliyor",
-  done: "Görev tamamlandı",
-  review: "Ölçüm kararsız · tekrar gerekli",
+  get ready() { return trEn("Başlatılmaya hazır", "Ready to start"); },
+  get lowering() { return trEn("Sensör indiriliyor", "Lowering sensor"); },
+  get settling() { return trEn("Sensör stabilize oluyor", "Sensor stabilizing"); },
+  get measuring() { return trEn("Ölçüm alınıyor", "Taking measurement"); },
+  get retracting() { return trEn("Sensör toplanıyor", "Retracting sensor"); },
+  get transit() { return trEn("Sonraki istasyona ilerliyor", "Moving to next station"); },
+  get done() { return trEn("Görev tamamlandı", "Mission complete"); },
+  get review() { return trEn("Ölçüm kararsız · tekrar gerekli", "Unstable measurement · retry required"); },
 };
 export function inside(x, z) {
   return (x / 43) ** 2 + (z / 25) ** 2 <= 1;
@@ -136,8 +137,8 @@ export const INITIAL_RECORDS = STATIONS.slice(0, 2).flatMap((s, i) =>
   targets(s).map((d, j) => makeReading(s, d, i * 3 + j)),
 );
 export const HISTORY = [
-  { id: "M011", date: "02 Kasım 2026", day: 2, kind: "Rutin tarama" },
-  { id: "M010", date: "29 Ekim 2026", day: -2, kind: "Yağmur sonrası" },
+  { id: "M011", get date() { return trEn("02 Kasım 2026", "02 November 2026"); }, day: 2, get kind() { return trEn("Rutin tarama", "Routine survey"); } },
+  { id: "M010", get date() { return trEn("29 Ekim 2026", "29 October 2026"); }, day: -2, get kind() { return trEn("Yağmur sonrası", "After rainfall"); } },
 ].map((m) => ({
   ...m,
   records: STATIONS.flatMap((s, i) =>

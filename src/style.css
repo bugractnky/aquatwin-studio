@@ -2444,3 +2444,28 @@ input[type="search"],
 .analysis-table { overflow: auto; max-height: 420px; }
 .analysis-table table { width: 100%; border-collapse: collapse; }
 .analysis-table th, .analysis-table td { text-align: left; padding: 10px; border-bottom: 1px solid var(--line); }
+
+.language-picker {
+  width: auto;
+  min-height: 40px;
+  padding: 6px 9px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.api-heading .language-picker { order: 1; }
+.api-heading > div { margin-right: auto; }
+@media (max-width: 1280px) {
+  .app-header { height: auto; min-height: 73px; flex-wrap: wrap; gap: 8px; padding-block: 10px; }
+  .header-actions { flex-wrap: wrap; }
+}
+@media (max-width: 700px) {
+  .header-actions { width: 100%; gap: 6px; justify-content: space-between; }
+  .header-actions .demo-badge { order: 1; width: 100%; }
+  .header-actions .btn, .language-picker { font-size: 13px; padding-inline: 8px; }
+  .api-heading .language-picker { order: 0; }
+}

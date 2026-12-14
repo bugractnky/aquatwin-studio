@@ -1,3 +1,4 @@
+import { trEn, isEnglish } from "./language.js";
 // Planned targets remain distinct from measurements and physical completion.
 export function comparePlan(plan, records) {
   if (!plan) return { targets: [], unplanned: records };
@@ -16,10 +17,10 @@ export function comparePlan(plan, records) {
         matches,
         valid,
         status: valid.length
-          ? "Geçerli kayıt var"
+          ? trEn("Geçerli kayıt var", "Valid record available")
           : matches.length
-            ? "İnceleme / tekrar gerekli"
-            : "Ölçüm bekleniyor",
+            ? trEn("İnceleme / tekrar gerekli", "Review / retry required")
+            : trEn("Ölçüm bekleniyor", "Awaiting measurement"),
       };
     }),
   );
@@ -32,13 +33,13 @@ export function planPayload(
   coordinateMode,
   referenceId = "demo-pond-v1",
 ) {
-  if (!rows.length) throw new Error("En az bir istasyon ekleyin.");
+  if (!rows.length) throw new Error(trEn("En az bir istasyon ekleyin.", "Add at least one station."));
   if (coordinateMode !== "geo" && !referenceId.trim())
-    throw new Error("Yerel koordinat referansı boş olamaz.");
+    throw new Error(trEn("Yerel koordinat referansı boş olamaz.", "The local coordinate reference cannot be empty."));
   const stations = rows.map((row) => {
     const depths = row.depths.split(",").map((v) => v.trim());
     if (depths.some((v) => !v))
-      throw new Error("Derinlikleri virgülle ayırın; boş değer bırakmayın.");
+      throw new Error(trEn("Derinlikleri virgülle ayırın; boş değer bırakmayın.", "Separate depths with commas; do not leave empty values."));
     const target_depths_m = depths.map(Number);
     if (
       target_depths_m.some(
@@ -47,16 +48,16 @@ export function planPayload(
       )
     )
       throw new Error(
-        "Derinlikler sıfır veya pozitif olmalı; en fazla 3 ondalık basamak kullanın.",
+        trEn("Derinlikler sıfır veya pozitif olmalı; en fazla 3 ondalık basamak kullanın.", "Depths must be nonnegative; use at most 3 decimal places."),
       );
     if (new Set(target_depths_m).size !== target_depths_m.length)
-      throw new Error("Aynı istasyonda tekrarlanan hedef derinlik var.");
+      throw new Error(trEn("Aynı istasyonda tekrarlanan hedef derinlik var.", "A station contains duplicate target depths."));
     if (!row.first.trim() || !row.second.trim())
-      throw new Error("Her istasyonun iki konum alanını doldurun.");
+      throw new Error(trEn("Her istasyonun iki konum alanını doldurun.", "Complete both coordinate fields for each station."));
     const first = Number(row.first),
       second = Number(row.second);
     if (!Number.isFinite(first) || !Number.isFinite(second))
-      throw new Error("Konum alanları geçerli sayı olmalı.");
+      throw new Error(trEn("Konum alanları geçerli sayı olmalı.", "Coordinate fields must contain valid numbers."));
     const position =
       coordinateMode !== "geo"
         ? {
@@ -69,10 +70,10 @@ export function planPayload(
       coordinateMode === "geo" &&
       (Math.abs(first) > 90 || Math.abs(second) > 180)
     )
-      throw new Error("Enlem -90…90, boylam -180…180 arasında olmalı.");
+      throw new Error(trEn("Enlem -90…90, boylam -180…180 arasında olmalı.", "Latitude must be within -90…90 and longitude within -180…180."));
     if (!/^[A-Za-z0-9_-]{1,40}$/.test(row.id.trim()) || !row.name.trim())
       throw new Error(
-        "İstasyon kimliği harf, sayı, _ veya - içermeli; istasyon adı boş olamaz.",
+        trEn("İstasyon kimliği harf, sayı, _ veya - içermeli; istasyon adı boş olamaz.", "Station IDs must contain letters, numbers, _ or -; station names cannot be empty."),
       );
     return {
       station_id: row.id.trim(),
@@ -82,7 +83,7 @@ export function planPayload(
     };
   });
   if (new Set(stations.map((s) => s.station_id)).size !== stations.length)
-    throw new Error("İstasyon kimlikleri benzersiz olmalı.");
+    throw new Error(trEn("İstasyon kimlikleri benzersiz olmalı.", "Station IDs must be unique."));
   return { schema_version: 1, stations };
 }
 function roundDepth(value) {
@@ -124,13 +125,13 @@ export async function planningRequest(
     try {
       data = await response.json();
     } catch {
-      throw new Error(`Sunucu yanıtı okunamadı (${response.status}).`);
+      throw new Error((isEnglish() ? `The server response could not be read (${response.status}).` : `Sunucu yanıtı okunamadı (${response.status}).`));
     }
     if (!response.ok) {
       const explanation =
         typeof data.detail === "string"
           ? data.detail
-          : "Gönderilen alanları, birimleri ve değerleri kontrol edin.";
+          : trEn("Gönderilen alanları, birimleri ve değerleri kontrol edin.", "Check the submitted fields, units and values.");
       const error = new Error(`${response.status}: ${explanation}`);
       error.status = response.status;
       throw error;
@@ -139,7 +140,7 @@ export async function planningRequest(
   } catch (error) {
     if (controller.signal.aborted && !signal?.aborted)
       throw new Error(
-        "İstek zaman aşımına uğradı. İşlemin durumunu kontrol edip tekrar deneyebilirsiniz.",
+        trEn("İstek zaman aşımına uğradı. İşlemin durumunu kontrol edip tekrar deneyebilirsiniz.", "The request timed out. Check the operation status before trying again."),
       );
     throw error;
   } finally {
