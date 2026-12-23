@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { openApi, openPage } from "./pages.js";
 const api = process.env.E2E_API_URL || "http://127.0.0.1:8000";
 const headers = {
   Authorization: `Bearer ${process.env.AQUATWIN_INGEST_TOKEN}`,
@@ -71,22 +72,22 @@ test("telemetry preserves ordering, ages independently, survives outage and isol
       await request.post(`${api}/api/v1/events`, { headers, data: event })
     ).status(),
   ).toBe(201);
-  await page.addInitScript(() =>
-    localStorage.setItem("aquatwin-source", "api"),
-  );
-  await page.goto("/");
+  await openApi(page);
   await page
     .getByRole("combobox", { name: "Görev", exact: true })
     .selectOption(mission.id);
   const panel = page.getByRole("region", {
     name: "Telemetri ve görev olayları",
   });
+  const refresh = page.getByRole("button", { name: "Yenile", exact: true });
+  await openPage(page, "Cihaz durumu");
   await expect(
-    page.getByRole("heading", { name: mission.name, exact: true }),
-  ).toBeVisible();
+    page.getByRole("combobox", { name: "Görev", exact: true }),
+  ).toHaveValue(mission.id);
   await expect(panel).toHaveCount(1);
   await expect(panel).toContainText("E2E-BOAT");
-  await expect(panel).toContainText("2 m / 1.9 m");
+  await expect(panel).toContainText("2 m / 1,9 m");
+  await expect(panel).toContainText("İstasyona varıldı");
   await expect(panel).toContainText("Synthetic station arrival");
   const old = {
     ...packet,
@@ -100,8 +101,8 @@ test("telemetry preserves ordering, ages independently, survives outage and isol
       await request.post(`${api}/api/v1/telemetry`, { headers, data: old })
     ).status(),
   ).toBe(201);
-  await panel.getByRole("button", { name: "Telemetriyi yenile" }).click();
-  await expect(panel).toContainText("2 m / 1.9 m");
+  await refresh.click();
+  await expect(panel).toContainText("2 m / 1,9 m");
   await page.route("**/api/v1/missions/*/telemetry", (route) =>
     route.fulfill({
       status: 503,
@@ -109,11 +110,11 @@ test("telemetry preserves ordering, ages independently, survives outage and isol
       body: '{"detail":"Synthetic outage"}',
     }),
   );
-  await panel.getByRole("button", { name: "Telemetriyi yenile" }).click();
+  await refresh.click();
   await expect(panel.getByRole("alert")).toContainText(
     "API erişimi doğrulanamadı",
   );
-  await expect(panel).toContainText("2 m / 1.9 m");
+  await expect(panel).toContainText("2 m / 1,9 m");
   await page.unroute("**/api/v1/missions/*/telemetry");
   const restart = {
     ...packet,
@@ -133,15 +134,15 @@ test("telemetry preserves ordering, ages independently, survives outage and isol
       await request.post(`${api}/api/v1/telemetry`, { headers, data: restart })
     ).status(),
   ).toBe(201);
-  await panel.getByRole("button", { name: "Telemetriyi yenile" }).click();
+  await refresh.click();
   await expect(panel.getByRole("alert")).toHaveCount(0);
   await expect(panel).toContainText("Telemetri yok");
   await expect(panel).toContainText("alanlar kullanılmıyor");
-  await expect(panel).not.toContainText("2 m / 1.9 m");
+  await expect(panel).not.toContainText("2 m / 1,9 m");
   await page.reload();
-  await page
-    .getByRole("combobox", { name: "Görev", exact: true })
-    .selectOption(mission.id);
+  await expect(
+    page.getByRole("combobox", { name: "Görev", exact: true }),
+  ).toHaveValue(mission.id);
   await expect(panel).toContainText("Synthetic unavailable depth");
   await page.screenshot({
     path: "test-results/telemetry-desktop.png",

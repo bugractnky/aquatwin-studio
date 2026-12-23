@@ -356,7 +356,9 @@ export function filterRecords(
     )
     .sort((a, b) => {
       const av = a[sort],
-        bv = b[sort];
+        bv = b[sort],
+        unknown = (v) => v === null || v === undefined;
+      if (unknown(av) || unknown(bv)) return unknown(av) - unknown(bv);
       return (
         (typeof av === "number"
           ? av - bv

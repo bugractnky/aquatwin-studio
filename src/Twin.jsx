@@ -1,4 +1,4 @@
-import { trEn, isEnglish } from "./language.js";
+import { trEn, isEnglish, decimal } from "./language.js";
 import React, { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -260,8 +260,8 @@ export default function Twin({
       setHover(
         r
           ? {
-              title: `${r.station} · ${r.depth.toFixed(1)} m`,
-              text: (isEnglish() ? `${r[latest.current.param].toFixed(PARAMS[latest.current.param].digits)} ${PARAMS[latest.current.param].unit} · ${r.quality === "ok" ? "Valid" : "Unstable"}` : `${r[latest.current.param].toFixed(PARAMS[latest.current.param].digits)} ${PARAMS[latest.current.param].unit} · ${r.quality === "ok" ? "Geçerli" : "Kararsız"}`),
+              title: `${r.station} · ${decimal(r.depth, 1)} m`,
+              text: (isEnglish() ? `${decimal(r[latest.current.param], PARAMS[latest.current.param].digits)} ${PARAMS[latest.current.param].unit} · ${r.quality === "ok" ? "Valid" : "Unstable"}` : `${decimal(r[latest.current.param], PARAMS[latest.current.param].digits)} ${PARAMS[latest.current.param].unit} · ${r.quality === "ok" ? "Geçerli" : "Kararsız"}`),
             }
           : {
               title: h.object.userData.station,
@@ -512,7 +512,8 @@ export default function Twin({
             ),
             node = nodes[5 + d];
           if (node) {
-            node.style.transform = `translate(${(p.x * 0.5 + 0.5) * width + 12}px,${(-p.y * 0.5 + 0.5) * height}px)`;
+            // Left of the line: in the opening view the next stations are on its right.
+            node.style.transform = `translate(${(p.x * 0.5 + 0.5) * width - 12}px,${(-p.y * 0.5 + 0.5) * height}px) translate(-100%,-50%)`;
             node.style.display =
               s.view === "2d" || d > selected.bottom ? "none" : "block";
           }

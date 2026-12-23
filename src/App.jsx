@@ -1,15 +1,14 @@
-import LanguagePicker from "./LanguagePicker.jsx";
-import { trEn, isEnglish } from "./language.js";
+import Shell from "./Shell.jsx";
+import { useTheme } from "./theme.js";
+import { trEn, isEnglish, decimal, percent } from "./language.js";
 import React, {
   lazy,
   Suspense,
   useEffect,
   useMemo,
   useState,
-  useRef,
 } from "react";
 import {
-  Waves,
   Navigation,
   ChartNoAxesCombined,
   Database,
@@ -19,8 +18,6 @@ import {
   Pause,
   RotateCcw,
   Download,
-  Sun,
-  Moon,
   Check,
   AlertTriangle,
   Wifi,
@@ -37,10 +34,10 @@ import {
   ShieldCheck,
   MoveDown,
   CheckCircle2,
-  Menu,
+  Rotate3d,
   X,
 } from "lucide-react";
-import { useMission } from "./useMission";
+import { SPEEDS, useMission } from "./useMission";
 import {
   PARAMS,
   STATIONS,
@@ -62,6 +59,7 @@ import {
 import {
   Badge,
   Dialog,
+  Metric,
   Profile,
   RecordDetail,
   RecordsTable,
@@ -74,6 +72,58 @@ function savedSetting(key, fallback) {
   } catch {
     return fallback;
   }
+}
+function saveSetting(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // The choice still applies until the page is reloaded.
+  }
+}
+const inRange = (value) => Math.max(0, Math.min(12, value));
+function savedThreshold() {
+  const value = savedSetting("aquatwin-do-threshold", 5);
+  return Number.isFinite(value) ? inRange(value) : 5;
+}
+// A half-typed number such as "4." stays on screen; the last complete one is used.
+function ThresholdField({ value, onChange }) {
+  const [text, setText] = useState(String(value));
+  return (
+    <label>
+      {trEn("DO dikkat eşiği (mg/L)", "DO attention threshold (mg/L)")}
+      <input
+        type="number"
+        min="0"
+        max="12"
+        step=".5"
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value);
+          if (Number.isFinite(e.target.valueAsNumber))
+            onChange(inRange(e.target.valueAsNumber));
+        }}
+        onBlur={() => setText(String(value))}
+      />
+    </label>
+  );
+}
+function SpeedField({ live, children, className }) {
+  const names = [trEn("normal", "normal"), trEn("hızlı", "fast"), trEn("çok hızlı", "very fast")];
+  return (
+    <label className={className}>
+      {children}
+      <select
+        value={live.speed}
+        onChange={(e) => live.setSpeed(+e.target.value)}
+      >
+        {SPEEDS.map((speed, i) => (
+          <option key={speed} value={speed}>
+            {speed}× · {names[i]}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
 }
 function useReducedMotion() {
   const [system, setSystem] = useState(
@@ -93,22 +143,17 @@ function useReducedMotion() {
     manual,
     (value) => {
       setManual(value);
-      try {
-        localStorage.setItem("aquatwin-motion", JSON.stringify(value));
-      } catch {}
+      saveSetting("aquatwin-motion", value);
     },
     system,
   ];
 }
 export default function App({ onLanguage, onOpenApi }) {
   const live = useMission();
-  const menuButton = useRef(null),
-    sidebarRef = useRef(null);
+  const [theme, setTheme] = useTheme();
   const [page, setPage] = useState("live"),
-    [theme, setTheme] = useState(() => savedSetting("aquatwin-theme", "light")),
     [reducedMotion, manualMotion, setManualMotion, systemMotion] =
       useReducedMotion(),
-    [menu, setMenu] = useState(false),
     [param, setParam] = useState("do"),
     [depth, setDepth] = useState(2),
     [view, setView] = useState("3d"),
@@ -123,45 +168,9 @@ export default function App({ onLanguage, onOpenApi }) {
     [toast, setToast] = useState(""),
     [cameraCommand, setCameraCommand] = useState(null),
     [archive, setArchive] = useState("M011"),
-    [replay, setReplay] = useState(100),
+    [replay, setReplay] = useState(Infinity),
     [replaying, setReplaying] = useState(false),
-    [threshold, setThreshold] = useState(5);
-  useEffect(() => {
-    if (!menu) return;
-    const side = sidebarRef.current;
-    const items = [...side.querySelectorAll("button,a[href]")].filter(
-      (el) => el.getClientRects().length,
-    );
-    items[0]?.focus();
-    const handler = (e) => {
-      if (e.key === "Escape") {
-        setMenu(false);
-        return;
-      }
-      if (e.key === "Tab") {
-        const first = items[0],
-          last = items.at(-1);
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first.focus();
-        }
-      }
-    };
-    document.addEventListener("keydown", handler);
-    return () => {
-      document.removeEventListener("keydown", handler);
-      menuButton.current?.focus();
-    };
-  }, [menu]);
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    try {
-      localStorage.setItem("aquatwin-theme", JSON.stringify(theme));
-    } catch {}
-  }, [theme]);
+    [threshold, setThreshold] = useState(savedThreshold);
   useEffect(() => {
     if (follow) setStation(STATIONS[live.mission.stationIndex].id);
   }, [follow, live.mission.stationIndex]);
@@ -173,29 +182,20 @@ export default function App({ onLanguage, onOpenApi }) {
   useEffect(() => {
     if (page !== "history") setReplaying(false);
   }, [page]);
+  const historic = HISTORY.find((m) => m.id === archive),
+    isHistory = page === "history",
+    shown = Math.min(replay, historic.records.length),
+    allShown = shown === historic.records.length;
   useEffect(() => {
     if (!replaying) return;
-    const id = setInterval(
-      () =>
-        setReplay((v) => {
-          if (v >= 100) {
-            setReplaying(false);
-            return 100;
-          }
-          return Math.min(100, v + 4);
-        }),
-      500,
-    );
-    return () => clearInterval(id);
-  }, [replaying]);
-  const historic = HISTORY.find((m) => m.id === archive),
-    isHistory = page === "history";
-  const records = isHistory
-    ? historic.records.slice(
-        0,
-        Math.round((historic.records.length * replay) / 100),
-      )
-    : live.records;
+    if (allShown) {
+      setReplaying(false);
+      return;
+    }
+    const id = setTimeout(() => setReplay(shown + 1), 900);
+    return () => clearTimeout(id);
+  }, [replaying, shown, allShown]);
+  const records = isHistory ? historic.records.slice(0, shown) : live.records;
   const ok = useMemo(() => accepted(records), [records]),
     active = STATIONS[live.mission.stationIndex],
     selected = STATIONS.find((s) => s.id === station),
@@ -208,7 +208,7 @@ export default function App({ onLanguage, onOpenApi }) {
     wait = remainingSeconds(live.mission),
     phase = live.mission.completed
       ? live.mission.aborted
-        ? trEn("İptal edildi · sensör toplandı", "Cancelled · sensor retracted")
+        ? trEn("Erken bitirildi · sensör toplandı", "Ended early · sensor retracted")
         : trEn("Görev tamamlandı", "Mission complete")
       : blocked
         ? live.scenario === "link"
@@ -222,8 +222,8 @@ export default function App({ onLanguage, onOpenApi }) {
               ? trEn("Başlatılmaya hazır", "Ready to start")
               : trEn("Duraklatıldı", "Paused");
   function navigate(value) {
+    if (value === "4d") return onOpenApi("4d");
     setPage(value);
-    setMenu(false);
     setDetail(null);
     setFilters({});
     if (value === "analysis") {
@@ -271,134 +271,79 @@ export default function App({ onLanguage, onOpenApi }) {
   const sceneMission = isHistory
     ? {
         ...initialMission(),
-        stationIndex: Math.min(4, Math.floor((replay / 100) * 5)),
+        stationIndex: Math.max(0, STATIONS.findIndex((s) => s.id === records.at(-1)?.station)),
         depth: 0,
         phase: "ready",
       }
     : live.mission;
   const selectedInfo = ok.filter((r) => r.station === station);
   return (
-    <div className="app-shell">
-      <a href="#main-content" className="skip-link">
-        {trEn("Ana içeriğe geç", "Skip to main content")}
-      </a>
-      <aside
-        ref={sidebarRef}
-        className={`sidebar ${menu ? "opened" : ""}`}
-        aria-label={trEn("Ana gezinme", "Main navigation")}
-      >
-        <a
-          className="brand"
-          href="#main-content"
-          onClick={() => navigate("live")}
-        >
-          <span>
-            <Waves size={26} />
-          </span>
-          <strong>
-            Aqua<span>Twin</span>
-          </strong>
-        </a>
-        <button
-          className="mobile-close icon-btn"
-          aria-label={trEn("Menüyü kapat", "Close menu")}
-          onClick={() => setMenu(false)}
-        >
-          <X />
-        </button>
-        <div className="workspace">
-          <span>METU NCC</span>
-          <strong>{trEn("Gölet Araştırma Alanı", "Pond research site")}</strong>
-          <small>{trEn("Bot + vinç · ESC 491 / 492", "Boat + winch · ESC 491 / 492")}</small>
-        </div>
-        <span className="nav-caption">{trEn("ÇALIŞMA ALANI", "WORKSPACE")}</span>
-        <nav>
-          {tabs.map(([key, Icon, label]) => (
-            <button
-              key={key}
-              aria-current={page === key ? "page" : undefined}
-              className={page === key ? "active" : ""}
-              onClick={() => navigate(key)}
-            >
-              <Icon size={19} />
-              <span>{label}</span>
-            </button>
-          ))}
-        </nav>
-        <div className="sidebar-bottom">
-          <div className="simulation-note">
-            <ShieldCheck size={18} />
-            <div>
-              <strong>{trEn("Simülasyon ortamı", "Simulation environment")}</strong>
-              <small>{trEn("Fiziksel cihaza komut göndermez.", "Does not send commands to physical devices.")}</small>
+    <>
+      <Shell
+        site={
+          <>
+            <span>METU NCC</span>
+            <strong>{trEn("Gölet Araştırma Alanı", "Pond research site")}</strong>
+            <small>{trEn("Bot + vinç · ESC 491 / 492", "Boat + winch · ESC 491 / 492")}</small>
+          </>
+        }
+        groups={[
+          { caption: trEn("DEMO", "DEMO"), tabs },
+          {
+            caption: trEn("KAYITLI VERİLER", "SAVED DATA"),
+            tabs: [["4d", Rotate3d, trEn("4D görünüm", "4D view")]],
+          },
+        ]}
+        page={page}
+        onNavigate={navigate}
+        sidebarBottom={(go) => (
+          <>
+            <div className="simulation-note">
+              <ShieldCheck size={18} />
+              <div>
+                <strong>{trEn("Simülasyon ortamı", "Simulation environment")}</strong>
+                <small>{trEn("Fiziksel cihaza komut göndermez.", "Does not send commands to physical devices.")}</small>
+              </div>
             </div>
-          </div>
-          <button
-            className={
-              page === "settings" ? "nav-setting active" : "nav-setting"
-            }
-            onClick={() => navigate("settings")}
-            aria-current={page === "settings" ? "page" : undefined}
-          >
-            <Settings2 size={19} />
-            {trEn("Ayarlar ve senaryolar", "Settings and scenarios")}
-          </button>
-          <a
-            className="research-link"
-            href="https://doi.org/10.1371/journal.pone.0199239"
-            target="_blank"
-            rel="noreferrer"
-          >
-            <CircleHelp size={17} />
-            {trEn("Bilimsel renk skalası ↗", "Scientific colour scale ↗")}
-          </a>
-          <small className="version">AquaTwin Studio · v0.2</small>
-        </div>
-      </aside>
-      {menu && (
-        <button
-          className="menu-backdrop"
-          aria-label={trEn("Menüyü kapat", "Close menu")}
-          onClick={() => setMenu(false)}
-        />
-      )}
-      <div className="main-shell">
-        <header className="app-header">
-          <div className="header-title">
             <button
-              ref={menuButton}
-              className="icon-btn mobile-menu"
-              aria-label={trEn("Menüyü aç", "Open menu")}
-              aria-expanded={menu}
-              onClick={() => setMenu(!menu)}
+              className={
+                page === "settings" ? "nav-setting active" : "nav-setting"
+              }
+              onClick={() => go("settings")}
+              aria-current={page === "settings" ? "page" : undefined}
             >
-              <Menu />
+              <Settings2 size={19} />
+              {trEn("Ayarlar ve senaryolar", "Settings and scenarios")}
             </button>
-            <span>
-              METU NCC <span className="slash">/</span>{" "}
-              <strong>
-                {page === "settings"
-                  ? trEn("Ayarlar", "Settings")
-                  : tabs.find((t) => t[0] === page)?.[2]}
-              </strong>
-            </span>
-          </div>
-          <div className="header-actions">
-          <LanguagePicker onChange={onLanguage} />
-            <button className="btn" onClick={onOpenApi}>
+            <a
+              className="research-link"
+              href="https://doi.org/10.1371/journal.pone.0199239"
+              target="_blank"
+              rel="noreferrer"
+            >
+              <CircleHelp size={17} />
+              {trEn("Bilimsel renk skalası ↗", "Scientific colour scale ↗")}
+            </a>
+          </>
+        )}
+        place="METU NCC"
+        title={
+          page === "settings"
+            ? trEn("Ayarlar", "Settings")
+            : tabs.find((t) => t[0] === page)?.[2]
+        }
+        actions={
+          <>
+            <button className="btn" onClick={() => onOpenApi()}>
               {trEn("API çalışma alanı", "API workspace")}
             </button>
             <span className="demo-badge">{trEn("SENTETİK VERİ", "SYNTHETIC DATA")}</span>
-            <button
-              className="btn theme-btn"
-              aria-label={(isEnglish() ? `Switch to ${theme === "light" ? "dark" : "light"} theme` : `${theme === "light" ? "Koyu" : "Açık"} temaya geç`)}
-              onClick={() => setTheme(theme === "light" ? "dark" : "light")}
-            >
-              {theme === "light" ? <Moon size={17} /> : <Sun size={17} />}
-              <span>{theme === "light" ? trEn("Koyu tema", "Dark theme") : trEn("Açık tema", "Light theme")}</span>
-            </button>
-          </div>
-        </header>
+          </>
+        }
+        theme={theme}
+        onTheme={setTheme}
+        onLanguage={onLanguage}
+      >
         <div
           className={`mission-status ${blocked ? "status-error" : ""}`}
           role="region"
@@ -416,7 +361,7 @@ export default function App({ onLanguage, onOpenApi }) {
             </span>
             <span>
               <Anchor size={15} />
-              <b>{live.mission.depth.toFixed(1)} m</b> / {live.mission.target} m
+              <b>{decimal(live.mission.depth, 1)} m</b> / {live.mission.target} m
             </span>
             <span className={live.age > 5 ? "warning-text" : ""}>
               {live.scenario === "link" ? (
@@ -455,17 +400,22 @@ export default function App({ onLanguage, onOpenApi }) {
                     live: trEn("Botu, vinci ve ölçüm kalitesini tek yerde izleyin.", "Monitor the boat, winch and measurement quality in one place."),
                     analysis:
                       trEn("Derinlikleri karşılaştırın; ölçülen ve tahmin edilen alanları ayırın.", "Compare depths and distinguish measured from estimated regions."),
-                    data: trEn("Ham veriye, kalite bilgisine ve kalibrasyon metaverisine erişin.", "Access raw data, quality information and calibration metadata."),
+                    data: trEn("Bütün demo ölçümleri. Süzün, sütun başlığına basarak sıralayın veya CSV olarak indirin.", "Every demo measurement. Filter, sort by pressing a column heading, or download as CSV."),
                     history:
                       trEn("Tamamlanmış sentetik görevleri zaman sırasıyla inceleyin.", "Explore completed synthetic missions in chronological order."),
                     settings:
-                      trEn("Görünümü düzenleyin ve kontrollü hata senaryolarını deneyin.", "Adjust the display and try controlled fault scenarios."),
+                      trEn("Görünümü ayarlayın; bir arıza olduğunda ekranda ne göründüğünü deneyin.", "Adjust the display and see what the screen shows when something goes wrong."),
                   }[page]
                 }
               </p>
             </div>
             {page === "live" && (
               <div className="primary-actions">
+                {!live.mission.completed && (
+                  <SpeedField live={live} className="speed-field">
+                    {trEn("Hız", "Speed")}
+                  </SpeedField>
+                )}
                 <button
                   className="btn primary"
                   disabled={blocked || live.mission.phase === "review"}
@@ -484,14 +434,16 @@ export default function App({ onLanguage, onOpenApi }) {
                   )}{" "}
                   {mainAction}
                 </button>
-                {!live.mission.completed && (
-                  <button
-                    className="btn"
-                    onClick={() => setConfirmation("abort")}
-                  >
-                    {trEn("İptal et ve sensörü topla", "Cancel and retract sensor")}
-                  </button>
-                )}
+                {!live.mission.completed &&
+                  !live.mission.aborted &&
+                  live.mission.phase !== "ready" && (
+                    <button
+                      className="btn"
+                      onClick={() => setConfirmation("abort")}
+                    >
+                      {trEn("Demoyu bitir", "End demo")}
+                    </button>
+                  )}
               </div>
             )}
           </div>
@@ -509,7 +461,7 @@ export default function App({ onLanguage, onOpenApi }) {
                       ? trEn("Son bilinen değerler donduruldu. Görüntülenen derinlik güncel olmayabilir. Bu demo senaryosunda akış durduruldu.", "Last known values are frozen. The displayed depth may be outdated. This demo scenario has stopped the data flow.")
                       : live.scenario === "winch"
                         ? trEn("Vinç hareketi durduruldu. Hata giderilmeden devam edilemez.", "Winch movement stopped. Clear the fault before continuing.")
-                        : trEn("Kararsız kayıt saklandı ve modelden çıkarıldı. Aynı derinlikte yeniden ölçüm alın.", "The unstable record was saved and excluded from the model. Repeat the measurement at the same depth.")}
+                        : trEn("Bu kayıt saklandı ama tahmin hesabına katılmayacak. Aynı derinlikte yeniden ölçüm alın.", "This record is kept but left out of the estimates. Repeat the measurement at the same depth.")}
                 </p>
               </div>
               {blocked ? (
@@ -555,17 +507,9 @@ export default function App({ onLanguage, onOpenApi }) {
                     {trEn("Sistem tercihi:", "System preference:")}{" "}
                     {systemMotion ? trEn("hareket azaltma açık", "reduced motion enabled") : trEn("standart", "standard")}{trEn(". Ölçüm konumu her iki durumda da güncellenir; yalnızca dekoratif salınım ve geçişler azaltılır.", ". Measurement positions update in both modes; only decorative sway and transitions are reduced.")}
                   </p>
-                  <label>
+                  <SpeedField live={live}>
                     {trEn("Demo hızı", "Demo speed")}
-                    <select
-                      value={live.speed}
-                      onChange={(e) => live.setSpeed(+e.target.value)}
-                    >
-                      <option value="1">1× demo</option>
-                      <option value="3">3× demo</option>
-                      <option value="8">8× demo</option>
-                    </select>
-                  </label>
+                  </SpeedField>
                   <p className="caption">
                     {SETTLE} {trEn("sn stabilizasyon +", "s stabilization +")} {WINDOW} {trEn("sn ölçüm, hızlandırılmış gösterim içindir. Gerçek prob süreleri değildir.", "s measurement are for the accelerated demo. They do not represent actual probe response times.")}
                   </p>
@@ -593,19 +537,13 @@ export default function App({ onLanguage, onOpenApi }) {
                       </option>
                     </select>
                   </label>
-                  <label>
-                    {trEn("DO dikkat eşiği (mg/L)", "DO attention threshold (mg/L)")}
-                    <input
-                      type="number"
-                      min="0"
-                      max="12"
-                      step=".5"
-                      value={threshold}
-                      onChange={(e) =>
-                        setThreshold(Math.max(0, Math.min(12, +e.target.value)))
-                      }
-                    />
-                  </label>
+                  <ThresholdField
+                    value={threshold}
+                    onChange={(value) => {
+                      setThreshold(value);
+                      saveSetting("aquatwin-do-threshold", value);
+                    }}
+                  />
                   <p className="caption">
                     {trEn("Bu eşik demo amaçlıdır; gölete, türe veya mevzuata göre doğrulanmış bir limit değildir.", "This demo threshold has not been validated for the pond, species or regulatory requirements.")}
                   </p>
@@ -627,7 +565,7 @@ export default function App({ onLanguage, onOpenApi }) {
                     {trEn("Gölet geometrisi, batimetri, koordinatlar, telemetri, ham pencereler ve tarihsel görevler sentetiktir. Gerçek gölet araştırması veya donanım bağlantısı bulunmaz.", "Pond geometry, bathymetry, coordinates, telemetry, raw windows and historical missions are synthetic. No actual pond survey or hardware connection is available.")}
                   </p>
                   <p>
-                    {trEn("Analiz katmanında IDW (ters mesafe ağırlıklandırma) kullanılır. Derinlik farkı mesafede 8× ağırlıklandırılır. Bu katsayı demo tercihidir; saha verisiyle ayarlanmalıdır. Örnekleme uzaklığı güven aralığı veya hata olasılığı değildir. GP/kriging uygulanmamıştır.", "The analysis layer uses IDW (inverse distance weighting). Depth differences are weighted 8× in the distance calculation. This demo setting needs field data for tuning. Sampling distance is neither a confidence interval nor an error probability. GP/kriging is not implemented in this demo.")}
+                    {trEn("Analiz katmanında IDW (ters mesafe ağırlıklandırma) kullanılır. Derinlik farkı mesafede 8× ağırlıklandırılır. Bu katsayı demo tercihidir; saha verisiyle ayarlanmalıdır. En yakın ölçüme uzaklık, güven aralığı veya hata olasılığı değildir. GP/kriging uygulanmamıştır.", "The analysis layer uses IDW (inverse distance weighting). Depth differences are weighted 8× in the distance calculation. This demo setting needs field data for tuning. The distance to the nearest measurement is neither a confidence interval nor an error probability. GP/kriging is not implemented in this demo.")}
                   </p>
                   <p>
                     {trEn("Veriler bu tarayıcıda yerel olarak saklanır. Yenilemeden sonra görev duraklatılarak geri yüklenir. Dışa aktarma, filtrelenmiş kayıtların kapsamını açıkça gösterir.", "Data is saved locally in this browser. After a refresh, the mission is restored in a paused state. Exports clearly identify the filtered record scope.")}
@@ -645,7 +583,7 @@ export default function App({ onLanguage, onOpenApi }) {
                       value={archive}
                       onChange={(e) => {
                         setArchive(e.target.value);
-                        setReplay(100);
+                        setReplay(Infinity);
                         setReplaying(false);
                       }}
                     >
@@ -659,20 +597,20 @@ export default function App({ onLanguage, onOpenApi }) {
                   <button
                     className="btn"
                     onClick={() => {
-                      if (replay >= 100) setReplay(0);
+                      if (allShown) setReplay(0);
                       setReplaying((v) => !v);
                     }}
                   >
                     {replaying ? <Pause size={17} /> : <Play size={17} />}{" "}
-                    {replaying ? trEn("Replay duraklat", "Pause replay") : trEn("Ölçümleri oynat", "Replay measurements")}
+                    {replaying ? trEn("Duraklat", "Pause") : trEn("Ölçümleri oynat", "Play measurements")}
                   </button>
                   <label className="replay-range">
-                    {trEn("Kayıt sırası · %", "Record sequence · %")}{replay}
+                    {trEn("Gösterilen ölçüm:", "Measurements shown:")} {shown} / {historic.records.length}
                     <input
                       type="range"
                       min="0"
-                      max="100"
-                      value={replay}
+                      max={historic.records.length}
+                      value={shown}
                       onChange={(e) => {
                         setReplay(+e.target.value);
                         setReplaying(false);
@@ -680,23 +618,25 @@ export default function App({ onLanguage, onOpenApi }) {
                     />
                   </label>
                   <div className="step-buttons">
-                    <button
-                      className="btn"
-                      aria-label={trEn("Replay geri", "Replay backward")}
-                      onClick={() => setReplay((v) => Math.max(0, v - 10))}
-                    >
-                      −10%
-                    </button>
-                    <button
-                      className="btn"
-                      aria-label={trEn("Replay ileri", "Replay forward")}
-                      onClick={() => setReplay((v) => Math.min(100, v + 10))}
-                    >
-                      +10%
-                    </button>
+                    {[
+                      [-1, trEn("Önceki", "Previous"), shown === 0],
+                      [1, trEn("Sonraki", "Next"), allShown],
+                    ].map(([step, label, end]) => (
+                      <button
+                        key={step}
+                        className="btn"
+                        disabled={end}
+                        onClick={() => {
+                          setReplay(shown + step);
+                          setReplaying(false);
+                        }}
+                      >
+                        {label}
+                      </button>
+                    ))}
                   </div>
                   <p>
-                    {trEn("Replay, kayıtları zaman sırasıyla açar; tarihsel gerçek bot rotası değildir. Üst durum şeridi mevcut M012 demosunu gösterir.", "Replay reveals records in chronological order; it does not reconstruct an actual historical boat route. The top status bar shows the current M012 demo.")}
+                    {trEn("Ölçümler alındıkları sırayla gösterilir; botun gerçekte izlediği yol değildir. Üstteki durum şeridi güncel M012 demosuna aittir.", "Measurements appear in the order they were taken; this is not the route the boat actually followed. The status bar at the top belongs to the current M012 demo.")}
                   </p>
                 </section>
               )}
@@ -717,37 +657,39 @@ export default function App({ onLanguage, onOpenApi }) {
                       label={trEn("Geçerli ölçüm", "Valid measurements")}
                       value={`${ok.length}`}
                       unit={`/ ${TOTAL}`}
-                      text={(isEnglish() ? `${bad.length} unstable records excluded from model` : `${bad.length} kararsız kayıt model dışında`)}
+                      text={
+                        !bad.length
+                          ? trEn("Kararsız ölçüm yok", "No unstable measurements")
+                          : isEnglish()
+                            ? `${bad.length} unstable, left out of the estimates`
+                            : `${bad.length} kararsız ölçüm tahmine katılmadı`
+                      }
                     />
                     <Metric
                       label={trEn("Tamamlanan istasyon", "Completed stations")}
                       value={`${completedStations(records)}`}
                       unit="/ 5"
-                      text={
-                        isHistory
-                          ? trEn("Tarihsel görev görünümü", "Historical mission view")
-                          : trEn("Kapsama · görev bitişinden farklıdır", "Coverage · separate from mission completion")
-                      }
+                      text={trEn("Bütün hedef derinlikleri ölçülenler", "Stations with every target depth measured")}
                     />
                     <Metric
                       label={trEn("En düşük oksijen", "Lowest oxygen")}
                       value={
                         ok.length
-                          ? Math.min(...ok.map((r) => r.do)).toFixed(2)
+                          ? decimal(Math.min(...ok.map((r) => r.do)), 2)
                           : "—"
                       }
                       unit="mg/L"
                       text={
                         ok.length
-                          ? low.length
-                            ? (isEnglish() ? `${low.length} measurements below the demo threshold` : `${low.length} ölçüm demo eşiğinin altında`)
-                            : trEn("Mevcut örneklerde eşik aşımı yok", "No current samples trigger the threshold")
-                          : trEn("Değerlendirme için henüz ölçüm yok", "No measurements available for assessment")
+                          ? isEnglish()
+                            ? `${low.length || "No"} measurement${low.length > 1 ? "s" : ""} below ${decimal(threshold)} mg/L`
+                            : `${decimal(threshold)} mg/L altında ${low.length ? `${low.length} ölçüm var` : "ölçüm yok"}`
+                          : trEn("Henüz ölçüm yok", "No measurements yet")
                       }
                       warning={!!low.length}
                     />
                   </div>
-                  <div className="workspace-grid">
+                  <div className={`workspace-grid ${page === "live" ? "live-grid" : ""}`}>
                     <section className="panel twin-panel">
                       <div className="panel-head">
                         <div>
@@ -759,7 +701,7 @@ export default function App({ onLanguage, onOpenApi }) {
                           <p>
                             {trEn("İncelenen:", "Reviewing:")} <strong>{station}</strong> ·{" "}
                             {selectedInfo.length}/{targets(selected).length}{" "}
-                            {trEn("derinlik", "depth")}
+                            {trEn("derinlik ölçüldü", "depths measured")}
                           </p>
                         </div>
                         <div
@@ -830,25 +772,25 @@ export default function App({ onLanguage, onOpenApi }) {
                               }}
                             >
                               <option value="points">{trEn("Yalnızca ölçümler", "Measurements only")}</option>
-                              <option value="slice">{trEn("IDW derinlik dilimi", "IDW depth slice")}</option>
-                              <option value="section">{trEn("IDW dikey kesit", "IDW vertical section")}</option>
+                              <option value="slice">{trEn("Tahmin · seçili derinlik", "Estimate · selected depth")}</option>
+                              <option value="section">{trEn("Tahmin · dikey kesit", "Estimate · vertical section")}</option>
                             </select>
                           </label>
                           <label>
-                            {trEn("Veri katmanı", "Data layer")}
+                            {trEn("Renkler neyi göstersin?", "What the colours show")}
                             <select
                               value={mode}
                               onChange={(e) => setMode(e.target.value)}
                               disabled={layer === "points"}
                             >
                               <option value="value">
-                                {trEn("Tahmini değer · Cividis", "Estimated value · Cividis")}
+                                {trEn("Tahmini değer", "Estimated value")}
                               </option>
                               <option value="support">
-                                {trEn("Örnekleme uzaklığı · gri", "Sampling distance · grey")}
+                                {trEn("En yakın ölçüme uzaklık", "Distance to the nearest measurement")}
                               </option>
                               <option value="delta">
-                                {trEn("M011'e göre fark · mavi/kırmızı", "Difference from M011 · blue/red")}
+                                {trEn("M011 görevine göre fark", "Difference from mission M011")}
                               </option>
                             </select>
                           </label>
@@ -885,8 +827,8 @@ export default function App({ onLanguage, onOpenApi }) {
                             {layer === "points"
                               ? trEn("● Ölçüm noktaları", "● Measurement points")
                               : layer === "slice"
-                                ? (isEnglish() ? `IDW · ${depth.toFixed(1)} m slice` : `IDW · ${depth.toFixed(1)} m dilim`)
-                                : (isEnglish() ? `IDW · section along ${station}` : `IDW · ${station} boyunca kesit`)}
+                                ? (isEnglish() ? `Estimate · ${decimal(depth, 1)} m deep` : `Tahmin · ${decimal(depth, 1)} m derinlik`)
+                                : (isEnglish() ? `Estimate · section through ${station}` : `Tahmin · ${station} üzerinden kesit`)}
                           </span>
                         </div>
                       </div>
@@ -924,14 +866,14 @@ export default function App({ onLanguage, onOpenApi }) {
                         <label>
                           {layer === "points"
                             ? trEn("Vurgulanan ölçüm derinliği", "Highlighted measurement depth")
-                            : trEn("Dilim derinliği", "Slice depth")}
+                            : trEn("Gösterilen derinlik", "Depth shown")}
                           <select
                             value={depth}
                             onChange={(e) => setDepth(+e.target.value)}
                           >
                             {[1, 2, 3].map((d) => (
                               <option key={d} value={d}>
-                                {d.toFixed(1)} m
+                                {decimal(d, 1)} m
                               </option>
                             ))}
                           </select>
@@ -958,7 +900,7 @@ export default function App({ onLanguage, onOpenApi }) {
                                 : [p.min, (p.min + p.max) / 2, p.max]
                             ).map((n) => (
                               <span key={n}>
-                                {n.toFixed(param === "ec" ? 0 : 1)}
+                                {decimal(n, param === "ec" ? 0 : 1)}
                               </span>
                             ))}
                           </div>
@@ -1001,7 +943,7 @@ export default function App({ onLanguage, onOpenApi }) {
                                   style={{ top: 53 + live.mission.depth * 25 }}
                                 />
                                 <span>{trEn("Yüzey", "Surface")}</span>
-                                <small>{active.bottom.toFixed(1)} {trEn("m dip", "m bottom depth")}</small>
+                                <small>{decimal(active.bottom, 1)} {trEn("m dip", "m bottom depth")}</small>
                               </div>
                               <div className="depth-readout">
                                 <span>
@@ -1010,10 +952,10 @@ export default function App({ onLanguage, onOpenApi }) {
                                     : trEn("SENSÖR DERİNLİĞİ · DEMO", "SENSOR DEPTH · DEMO")}
                                 </span>
                                 <strong>
-                                  {live.mission.depth.toFixed(1)}{" "}
+                                  {decimal(live.mission.depth, 1)}{" "}
                                   <small>m</small>
                                 </strong>
-                                <p>{trEn("Hedef", "Target")} {live.mission.target.toFixed(1)} m</p>
+                                <p>{trEn("Hedef", "Target")} {decimal(live.mission.target, 1)} m</p>
                               </div>
                             </div>
                             <div
@@ -1024,7 +966,7 @@ export default function App({ onLanguage, onOpenApi }) {
                               </strong>
                               {wait !== null && live.running && (
                                 <span>
-                                  {trEn("Bu aşama: yaklaşık", "This phase: about")} {Math.ceil(wait)} {trEn("demo saniyesi", "demo seconds")}
+                                  {trEn("Bu aşama yaklaşık", "About")} {Math.ceil(wait / live.speed)} {trEn("sn sürecek", "s left in this phase")}
                                 </span>
                               )}
                             </div>
@@ -1055,13 +997,13 @@ export default function App({ onLanguage, onOpenApi }) {
                                         "—"
                                       )}
                                     </span>
-                                    <strong>{d} {trEn("metre", "metres")}</strong>
+                                    <strong>{d} {trEn("metre", d === 1 ? "metre" : "metres")}</strong>
                                     <small>
                                       {done
                                         ? trEn("Ölçüldü", "Measured")
                                         : allowed
                                           ? trEn("Bekliyor", "Pending")
-                                          : trEn("Dip mesafesi: atlandı", "Bottom clearance: skipped")}
+                                          : trEn("Dibe çok yakın, atlandı", "Too close to the bottom")}
                                     </small>
                                   </li>
                                 );
@@ -1085,15 +1027,15 @@ export default function App({ onLanguage, onOpenApi }) {
                             <dl className="telemetry-list">
                               <div>
                                 <dt>{trEn("Batarya · simüle", "Battery · simulated")}</dt>
-                                <dd>{94 - (live.records.length - 6)}%</dd>
+                                <dd>{percent(94 - (live.records.length - 6))}</dd>
                               </div>
                               <div>
                                 <dt>{trEn("Hız · simüle", "Speed · simulated")}</dt>
                                 <dd>
                                   {live.running &&
                                   live.mission.phase === "transit"
-                                    ? "0,8"
-                                    : "0,0"}{" "}
+                                    ? trEn("0,8", "0.8")
+                                    : trEn("0,0", "0.0")}{" "}
                                   m/s
                                 </dd>
                               </div>
@@ -1116,10 +1058,11 @@ export default function App({ onLanguage, onOpenApi }) {
                               <label htmlFor="coverage">
                                 {trEn("Ölçüm kapsamı", "Measurement coverage")}{" "}
                                 <strong>
-                                  %
-                                  {Math.round(
-                                    (accepted(live.records).length / TOTAL) *
-                                      100,
+                                  {percent(
+                                    Math.round(
+                                      (accepted(live.records).length / TOTAL) *
+                                        100,
+                                    ),
                                   )}
                                 </strong>
                               </label>
@@ -1131,11 +1074,30 @@ export default function App({ onLanguage, onOpenApi }) {
                               <p>
                                 {live.mission.completed
                                   ? live.mission.aborted
-                                    ? trEn("Görev iptal edildi.", "Mission cancelled.")
+                                    ? trEn("Görev erken bitirildi.", "Mission ended early.")
                                     : trEn("Sensör toplandı; görev tamamlandı.", "Sensor retracted; mission complete.")
                                   : trEn("Ölçümler bitse bile sensör toplanana kadar görev sürer.", "The mission continues until the sensor is retracted, even after measurements are complete.")}
                               </p>
                             </div>
+                          </section>
+                          <section className="panel">
+                            <div className="panel-head">
+                              <h2>{trEn("Görev olayları", "Mission events")}</h2>
+                              {live.running && (
+                                <span className="chip">{trEn("Akış açık", "Data flow active")}</span>
+                              )}
+                            </div>
+                            <ol
+                              className="event-log"
+                              aria-label={trEn("Son görev olayları", "Recent mission events")}
+                            >
+                              {live.logs.slice(0, 6).map((l) => (
+                                <li key={l.id}>
+                                  <time>{l.time}</time>
+                                  <span>{l.text()}</span>
+                                </li>
+                              ))}
+                            </ol>
                           </section>
                         </>
                       ) : (
@@ -1155,11 +1117,11 @@ export default function App({ onLanguage, onOpenApi }) {
                                 {trEn("Geçerli ölçümler arasında ters mesafe ağırlıklı tahmin. Kıyı ve dip dışında alan üretilmez.", "Inverse-distance-weighted estimates between valid measurements. No field is generated beyond the shoreline or bottom.")}
                               </p>
                               <div className="validation-number">
-                                <span>Leave-one-out RMSE</span>
+                                <span>{trEn("Tipik tahmin hatası · RMSE", "Typical estimate error · RMSE")}</span>
                                 <strong>
                                   {rmse === null
                                     ? "—"
-                                    : rmse.toFixed(p.digits + 1)}{" "}
+                                    : decimal(rmse, p.digits + 1)}{" "}
                                   <small>{p.unit}</small>
                                 </strong>
                               </div>
@@ -1183,15 +1145,16 @@ export default function App({ onLanguage, onOpenApi }) {
                         </>
                       )}
                     </aside>
-                  </div>
-                  <div className="secondary-grid">
-                    {page === "live" ? (
+                    {page === "live" && (
                       <Profile
                         records={records}
                         param={param}
                         station={station}
                       />
-                    ) : (
+                    )}
+                  </div>
+                  {page !== "live" && (
+                    <div className="secondary-grid">
                       <section className="panel">
                         <div className="panel-head">
                           <h2>{trEn("Sonraki örnekleme için adaylar", "Candidates for the next sampling mission")}</h2>
@@ -1203,11 +1166,11 @@ export default function App({ onLanguage, onOpenApi }) {
                                 <span>{i + 1}</span>
                                 <div>
                                   <strong>
-                                    x {r.x} {trEn("m · kuzey", "m · north")} {r.z} m · {r.depth} m
+                                    {trEn("doğu", "east")} {r.x} m · {trEn("kuzey", "north")} {r.z} m · {trEn("derinlik", "depth")} {r.depth} m
                                   </strong>
                                   <small>
                                     {trEn("En yakın örneğe ölçekli mesafe:", "Scaled distance to nearest sample:")}{" "}
-                                    {r.distance.toFixed(1)} m
+                                    {decimal(r.distance, 1)} m
                                   </small>
                                 </div>
                               </div>
@@ -1220,31 +1183,10 @@ export default function App({ onLanguage, onOpenApi }) {
                           {trEn("Öneriler, seyrek örneklenen alanları işaretler. Rota, enerji veya engel optimizasyonu değildir; otomatik görev komutu oluşturmaz.", "Recommendations identify sparsely sampled regions. They do not optimise routes, energy or obstacles and do not issue automatic mission commands.")}
                         </div>
                       </section>
-                    )}
-                    <section className="panel">
-                      <div className="panel-head">
-                        <h2>
-                          {page === "live"
-                            ? trEn("Görev olayları", "Mission events")
-                            : trEn("Kalite ve kapsam", "Quality and coverage")}
-                        </h2>
-                        {live.running && page === "live" && (
-                          <span className="chip">{trEn("Akış açık", "Data flow active")}</span>
-                        )}
-                      </div>
-                      {page === "live" ? (
-                        <ol
-                          className="event-log"
-                          aria-label={trEn("Son görev olayları", "Recent mission events")}
-                        >
-                          {live.logs.slice(0, 6).map((l) => (
-                            <li key={l.id}>
-                              <time>{l.time}</time>
-                              <span>{l.text()}</span>
-                            </li>
-                          ))}
-                        </ol>
-                      ) : (
+                      <section className="panel">
+                        <div className="panel-head">
+                          <h2>{trEn("Kalite ve kapsam", "Quality and coverage")}</h2>
+                        </div>
                         <div className="model-body">
                           <div className="notice info">
                             <CheckCircle2 size={20} />
@@ -1253,7 +1195,7 @@ export default function App({ onLanguage, onOpenApi }) {
                                 {ok.length} {trEn("geçerli /", "valid /")} {bad.length} {trEn("kararsız", "unstable")}
                               </strong>
                               <p>
-                                {trEn("Geçerli örnekler modelde; bütün kayıtlar tabloda korunur.", "Valid samples contribute to the model; all records remain in the table.")}
+                                {trEn("Tahmin hesabı geçerli ölçümleri kullanır; bütün kayıtlar tabloda durur.", "Estimates use the valid measurements; every record stays in the table.")}
                               </p>
                             </div>
                           </div>
@@ -1262,27 +1204,27 @@ export default function App({ onLanguage, onOpenApi }) {
                               <AlertTriangle size={20} />
                               <div>
                                 <strong>
-                                  {low.length} {trEn("ölçüm DO dikkat eşiğinin altında", "measurements below the DO attention threshold")}
+                                  {low.length} {trEn("ölçüm DO dikkat eşiğinin altında", `measurement${low.length > 1 ? "s" : ""} below the DO attention threshold`)}
                                 </strong>
                                 <p>
-                                  {trEn("Demo eşiği", "Demo threshold")} {threshold} {trEn("mg/L. Ham kaydı inceleyin; otomatik çevresel tanı yapılmaz.", "mg/L. Inspect the raw record; no automatic environmental diagnosis is made.")}
+                                  {trEn("Demo eşiği", "Demo threshold")} {decimal(threshold)} {trEn("mg/L. Ham kaydı inceleyin; otomatik çevresel tanı yapılmaz.", "mg/L. Inspect the raw record; no automatic environmental diagnosis is made.")}
                                 </p>
                               </div>
                             </div>
                           ) : (
                             <p>
                               {ok.length
-                                ? trEn("Mevcut ölçümlerde demo DO eşiği aşılmadı.", "No current measurements trigger the demo DO threshold.")
+                                ? trEn("Demo oksijen eşiğinin altında ölçüm yok.", "No measurement is below the demo oxygen threshold.")
                                 : trEn("Henüz değerlendirme için geçerli veri yok.", "No valid data is available for assessment yet.")}
                             </p>
                           )}
                           <p className="caption">
-                            {trEn("Kalibrasyon ve ham pencere ayrıntılarına kayıt tablosundan erişebilirsiniz.", "Access calibration and raw-window details from the records table.")}
+                            {trEn("Kalibrasyonu ve ham ölçümleri görmek için aşağıdaki tablodan bir kayıt açın.", "To see calibration and raw samples, open a record from the table below.")}
                           </p>
                         </div>
-                      )}
-                    </section>
-                  </div>
+                      </section>
+                    </div>
+                  )}
                   {page === "live" ? (
                     <div className="records-link-row">
                       <p>
@@ -1312,7 +1254,7 @@ export default function App({ onLanguage, onOpenApi }) {
             <span>{trEn("Sentetik veri · yerel kayıt · donanım bağlantısı yok", "Synthetic data · local storage · no hardware connection")}</span>
           </footer>
         </main>
-      </div>
+      </Shell>
       <div className="sr-only" role="status" aria-live="polite">
         {toast}
       </div>
@@ -1337,33 +1279,37 @@ export default function App({ onLanguage, onOpenApi }) {
           title={
             confirmation === "reset"
               ? trEn("Demo kayıtları sıfırlansın mı?", "Reset demo records?")
-              : trEn("Demo iptal edilsin mi?", "Cancel demo?")
+              : trEn("Demo erken bitirilsin mi?", "End the demo early?")
           }
           onClose={() => setConfirmation(null)}
         >
           <div className="confirm-body">
             <p>
               {confirmation === "reset"
-                ? (isEnglish() ? `${live.records.length} local records will be replaced by six initial records for S01/S02. Download a CSV first or cancel.` : `${live.records.length} yerel kayıt, S01/S02 için 6 başlangıç kaydıyla değiştirilecek. Önce CSV indirebilir veya vazgeçebilirsiniz.`)
-                : trEn("Yeni ölçüm alınmayacak; sensör toplandıktan sonra demo sonlandırılacak. Mevcut kayıtlar korunacak.", "No new measurements will be taken; the demo will end after sensor retraction. Existing records will be preserved.")}
+                ? (isEnglish() ? `The ${live.records.length} records in this browser will be deleted and the demo will start again from its six initial records. Download them first if you want to keep them.` : `Bu tarayıcıdaki ${live.records.length} kayıt silinecek ve demo 6 başlangıç kaydıyla yeniden hazırlanacak. Saklamak istiyorsanız önce kayıtları indirin.`)
+                : trEn("Yeni ölçüm alınmaz; sensör toplanır ve demo biter. Alınan kayıtlar korunur.", "No more measurements are taken; the sensor is retracted and the demo ends. Existing records are kept.")}
             </p>
             <p className="caption">
               {trEn("Bu işlem fiziksel botu veya vinci kontrol etmez.", "This action does not control a physical boat or winch.")}
             </p>
           </div>
           <div className="dialog-actions">
-            <button
-              className="btn"
-              onClick={() => {
-                downloadRecords(live.records, trEn("M012-sifirlama-oncesi", "M012-before-reset"));
-                setToast(trEn("Mevcut kayıtların CSV kopyası indirildi.", "A CSV copy of the current records was downloaded."));
-              }}
-            >
-              <Download size={17} />
-              {trEn("Önce kayıtları indir", "Download records first")}
-            </button>
+            {confirmation === "reset" && (
+              <button
+                className="btn"
+                onClick={() => {
+                  downloadRecords(live.records, trEn("M012-sifirlama-oncesi", "M012-before-reset"));
+                  setToast(trEn("Mevcut kayıtların CSV kopyası indirildi.", "A CSV copy of the current records was downloaded."));
+                }}
+              >
+                <Download size={17} />
+                {trEn("Önce kayıtları indir", "Download records first")}
+              </button>
+            )}
             <button className="btn" onClick={() => setConfirmation(null)}>
-              {trEn("Vazgeç", "Cancel")}
+              {confirmation === "reset"
+                ? trEn("Vazgeç", "Cancel")
+                : trEn("Demoya dön", "Back to the demo")}
             </button>
             <button
               className="btn danger"
@@ -1375,25 +1321,11 @@ export default function App({ onLanguage, onOpenApi }) {
                 }
               }}
             >
-              {confirmation === "reset" ? trEn("Sıfırla", "Reset") : trEn("İptal et ve topla", "Cancel and retract")}
+              {confirmation === "reset" ? trEn("Sıfırla", "Reset") : trEn("Demoyu bitir", "End demo")}
             </button>
           </div>
         </Dialog>
       )}
-    </div>
-  );
-}
-function Metric({ label, value, unit, text, warning }) {
-  return (
-    <section className={`metric ${warning ? "metric-warning" : ""}`}>
-      <span>{label}</span>
-      <strong>
-        {value}
-        <small>{unit}</small>
-      </strong>
-      <p>
-        {warning && <AlertTriangle size={15} />} {text}
-      </p>
-    </section>
+    </>
   );
 }

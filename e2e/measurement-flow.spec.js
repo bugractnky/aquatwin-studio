@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { openPage } from "./pages.js";
 
 const token = process.env.AQUATWIN_INGEST_TOKEN;
 const api = process.env.E2E_API_URL || "http://127.0.0.1:8000";
@@ -74,19 +75,21 @@ test("external measurement persists and appears in the shared table and 3D works
       exact: false,
     }),
   ).toBeVisible();
+  await expect(page.locator("canvas")).toBeVisible();
+  await openPage(page, "Ölçüm kayıtları");
   await expect(
-    page.getByRole("cell", { name: "22.5 °C", exact: true }),
+    page.getByRole("cell", { name: "22,5 °C", exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole("cell", { name: "Ölçülmedi", exact: true }),
   ).toHaveCount(4);
-  await expect(page.locator("canvas")).toBeVisible();
   await page
     .getByRole("button", { name: new RegExp(`${packet.id} kaydını aç`) })
     .click();
   await expect(page.getByRole("dialog")).toContainText(packet.id);
   await expect(page.getByRole("dialog")).toContainText("Belirtilmedi");
   await page.getByRole("button", { name: "Pencereyi kapat" }).click();
+  await openPage(page, "Genel bakış");
   await page
     .getByRole("combobox", { name: "3D parametresi", exact: true })
     .selectOption("do");
@@ -98,12 +101,18 @@ test("external measurement persists and appears in the shared table and 3D works
   await page
     .getByRole("combobox", { name: "3D parametresi", exact: true })
     .selectOption("temp");
+  await page.screenshot({
+    path: "test-results/api-overview.png",
+    fullPage: true,
+  });
+  await openPage(page, "Ölçüm kayıtları");
   await page.reload();
-  await page
-    .getByRole("combobox", { name: "Görev", exact: true })
-    .selectOption(id);
+  // The page and the mission survive a reload without choosing them again.
   await expect(
-    page.getByRole("cell", { name: "22.5 °C", exact: true }),
+    page.getByRole("combobox", { name: "Görev", exact: true }),
+  ).toHaveValue(id);
+  await expect(
+    page.getByRole("cell", { name: "22,5 °C", exact: true }),
   ).toBeVisible();
   await page.screenshot({
     path: "test-results/api-workspace.png",
@@ -113,15 +122,15 @@ test("external measurement persists and appears in the shared table and 3D works
     route.fulfill({ status: 503, contentType: "application/json", body: "{}" }),
   );
   await page
-    .getByRole("button", { name: "Ölçümleri yenile", exact: true })
+    .getByRole("button", { name: "Yenile", exact: true })
     .click();
   await expect(page.getByRole("alert")).toContainText("503");
   await expect(
-    page.getByRole("cell", { name: "22.5 °C", exact: true }),
+    page.getByRole("cell", { name: "22,5 °C", exact: true }),
   ).toBeVisible();
   await page.unroute("**/api/v1/measurements?**");
   await page
-    .getByRole("button", { name: "Ölçümleri yenile", exact: true })
+    .getByRole("button", { name: "Yenile", exact: true })
     .click();
   await expect(page.getByRole("alert")).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -164,6 +173,6 @@ test("empty missions, unavailable API and narrow layout have explicit states", a
   await page.route("**/api/v1/missions?**", (route) =>
     route.fulfill({ status: 503, body: "{}", contentType: "application/json" }),
   );
-  await page.getByRole("button", { name: "Görevleri yenile" }).click();
+  await page.getByRole("button", { name: "Yenile", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("demo verisi eklenmez");
 });

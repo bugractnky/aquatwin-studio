@@ -50,7 +50,7 @@ python backend/send_sample.py --mission first-api-session --count 3
 
 Üç sentetik ölçüm, sıcaklık/pH/DO ile gönderilir. EC ve bulanıklık bilerek yoktur. Aynı komut tekrarında 200 dönmeli; kayıt sayısı artmamalıdır. Görev adını değiştirerek ayrı görev oluşturun. Fixture zamanları sabittir; bu program canlı telemetri simülatörü değildir.
 
-Frontend ayrı terminalde `npm ci` ve `npm run dev` ile açılır. **API çalışma alanı** düğmesine basın; görevi seçin. Vite `/api` isteklerini varsayılan olarak `127.0.0.1:8000` adresine aktarır. Farklı API için Vite başlatılırken `AQUATWIN_API_PROXY_TARGET` ayarlanabilir. Production build için `/api` reverse proxy ayrıca gereklidir; API modu statik dosya hostinginde tek başına çalışmaz.
+Frontend ayrı terminalde `npm ci` ve `npm run dev` ile açılır. **API çalışma alanı** düğmesine basın; en son kaydedilen görev açılır, başka görevi üstteki **Görev** listesinden seçin. Vite `/api` isteklerini varsayılan olarak `127.0.0.1:8000` adresine aktarır. Farklı API için Vite başlatılırken `AQUATWIN_API_PROXY_TARGET` ayarlanabilir. Production build için `/api` reverse proxy ayrıca gereklidir; API modu statik dosya hostinginde tek başına çalışmaz.
 
 ## Test
 

@@ -7,7 +7,17 @@ import {
   PHASES,
   validateSaved,
 } from "./model.js";
-const KEY = "aquatwin-session-v2";
+const KEY = "aquatwin-session-v2",
+  SPEED_KEY = "aquatwin-demo-speed";
+export const SPEEDS = [1, 3, 8];
+function savedSpeed() {
+  try {
+    const value = Number(localStorage.getItem(SPEED_KEY));
+    return SPEEDS.includes(value) ? value : 1;
+  } catch {
+    return 1;
+  }
+}
 function load() {
   try {
     const raw = localStorage.getItem(KEY);
@@ -21,7 +31,7 @@ export function useMission() {
     [mission, setMission] = useState(() => saved?.mission || initialMission()),
     [records, setRecords] = useState(() => saved?.records || INITIAL_RECORDS),
     [running, setRunning] = useState(false),
-    [speed, setSpeed] = useState(1),
+    [speed, setSpeed] = useState(savedSpeed),
     [scenario, setScenario] = useState("normal"),
     [lastPacket, setLastPacket] = useState(Date.now()),
     [clock, setClock] = useState(Date.now()),
@@ -109,6 +119,14 @@ export function useMission() {
       window.removeEventListener("pagehide", save);
     };
   }, []);
+  function chooseSpeed(value) {
+    setSpeed(value);
+    try {
+      localStorage.setItem(SPEED_KEY, value);
+    } catch {
+      // The choice still applies until the page is reloaded.
+    }
+  }
   function toggle() {
     if (
       mission.completed ||
@@ -165,14 +183,14 @@ export function useMission() {
     });
     setScenario("normal");
     setRunning(true);
-    log(() => trEn("Demo iptal edildi. Sensör toplandıktan sonra görev sonlandırılacak.", "Demo cancelled. The mission will end after the sensor is retracted."));
+    log(() => trEn("Demo erken bitiriliyor. Sensör toplandıktan sonra görev sona erecek.", "Ending the demo early. The mission ends after the sensor is retracted."));
   }
   return {
     mission,
     records,
     running,
     speed,
-    setSpeed,
+    setSpeed: chooseSpeed,
     scenario,
     changeScenario,
     lastPacket,

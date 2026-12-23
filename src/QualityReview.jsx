@@ -1,16 +1,31 @@
-import { trEn, isEnglish } from "./language.js";
+import { trEn, isEnglish, decimal } from "./language.js";
 import React, { useEffect, useState } from "react";
 import { planningRequest } from "./planning.js";
 import { PARAMS } from "./model.js";
+import { localTime } from "./api.js";
+import { Badge, Saved } from "./components.jsx";
 
 const STABILITY_LABELS = {
-  get not_evaluated() { return trEn("Değerlendirilmedi", "Not evaluated"); },
   get insufficient() { return trEn("Yetersiz örnek veya süre", "Insufficient samples or duration"); },
   get within_declared_threshold() { return trEn("Beyan edilen eşikler içinde", "Within declared thresholds"); },
   get exceeds_declared_threshold() { return trEn("Beyan edilen eşikler dışında", "Exceeds declared thresholds"); },
   get numeric_overflow() { return trEn("Sayısal taşma", "Numerical overflow"); },
 };
 const CALIBRATION_OUTCOMES = { get unreviewed() { return trEn("İncelenmedi", "Unreviewed"); }, get pass() { return trEn("Başarılı", "Pass"); }, get fail() { return trEn("Başarısız", "Fail"); } };
+function samplesText({ n, duration_s, sample_sd, stability }) {
+  return [
+    !n
+      ? trEn("Ham örnek yok", "No raw samples")
+      : isEnglish()
+        ? `${n} raw sample${n > 1 ? "s" : ""}`
+        : `${n} ham örnek`,
+    duration_s != null && `${decimal(duration_s)} ${trEn("sn", "s")}`,
+    sample_sd != null && `${trEn("standart sapma", "standard deviation")} ${decimal(sample_sd, 4)}`,
+    stability !== "not_evaluated" && (STABILITY_LABELS[stability] || stability),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
 
 export default function QualityReview({ record, operator }) {
   const [data, setData] = useState(null);
@@ -19,6 +34,7 @@ export default function QualityReview({ record, operator }) {
   const [reviewer, setReviewer] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -73,6 +89,7 @@ export default function QualityReview({ record, operator }) {
   async function save(event) {
     event.preventDefault();
     setBusy(true);
+    setSaved(false);
     setError("");
     try {
       const parameters = Object.fromEntries(
@@ -80,7 +97,8 @@ export default function QualityReview({ record, operator }) {
           key,
           {
             status: row.status,
-            reason: row.reason,
+            // The server stores a reason for every parameter, also for the undecided ones.
+            reason: row.reason || trEn("Değerlendirilmedi", "Not reviewed"),
             calibration_id: row.calibration_id || null,
             thresholds: row.useThresholds
               ? {
@@ -102,8 +120,10 @@ export default function QualityReview({ record, operator }) {
           parameters,
         },
       });
+      setSaved(true);
       setAttempt((v) => v + 1);
     } catch (e) {
+      if (e.status === 401) operator.refresh();
       setError(e.message);
     } finally {
       setBusy(false);
@@ -116,30 +136,50 @@ export default function QualityReview({ record, operator }) {
     >
       <h3>{trEn("Parametre kalite incelemesi", "Parameter quality review")}</h3>
       <p>
-        {trEn("Ham ölçüm ve ilk kalite beyanı değişmez. Aşağıdaki değerlendirmeler sürümlü saklanır; analiz son değerlendirmeyi kullanır.", "The raw measurement and original quality declaration remain unchanged. Reviews are versioned; analysis uses the latest review.")}
-      </p>
-      <p>
-        {trEn("Örnek sayısı, pencere süresi ve örnek standart sapması ham veriden hesaplanır. Eşik girilmediyse stabilite kararı üretilmez. Eşiğin karşılanması otomatik ölçüm onayı değildir.", "Sample count, window duration and sample standard deviation are calculated from the raw data. No stability decision is generated without declared thresholds. Meeting a threshold does not automatically approve a measurement.")}
+        {trEn("Ham ölçüm ve ilk kalite beyanı değişmez. Değerlendirmeler ayrıca saklanır; analizler son değerlendirmeyi kullanır.", "The raw measurement and original quality declaration never change. Reviews are stored separately; analyses use the latest one.")}
       </p>
       {error && (
         <p role="alert" className="notice warning">
           {error}
         </p>
       )}
-      <button
-        className="btn"
-        disabled={busy}
-        onClick={() => setAttempt((v) => v + 1)}
-      >
-        {trEn("Kaliteyi yeniden yükle", "Reload quality")}
-      </button>
-      {data && (
+      <div className="plan-actions">
+        <p>
+          {data
+            ? `${trEn("Değerlendirme sürümü", "Review revision")} ${data.revision}${data.revision ? "" : trEn(" · henüz değerlendirilmedi", " · not reviewed yet")}`
+            : loading && trEn("Değerlendirme yükleniyor…", "Loading review…")}
+        </p>
+        <button
+          className="btn small"
+          disabled={busy}
+          onClick={() => {
+            setSaved(false);
+            setAttempt((v) => v + 1);
+          }}
+        >
+          {trEn("Kaliteyi yeniden yükle", "Reload quality")}
+        </button>
+      </div>
+      {data && !operator.session.authenticated && (
         <>
-          <p>{trEn("Değerlendirme sürümü", "Review revision")} {data.revision}</p>
-          <form onSubmit={save}>
-            <fieldset
-              disabled={busy || loading || !operator.session.authenticated}
-            >
+          {data.revision > 0 && (
+            <ul className="quality-decisions">
+              {Object.entries(rows).map(([key, row]) => (
+                <li key={key}>
+                  <strong>{PARAMS[key].label}</strong>
+                  <Badge quality={row.status === "valid" ? "ok" : row.status} />
+                  <span>{row.reason}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p>{trEn("Değerlendirme girmek için önce Görev planı sayfasında operatör girişi yapın.", "To enter a review, first sign in as an operator on the Mission plan page.")}</p>
+        </>
+      )}
+      {data && operator.session.authenticated && (
+        <>
+          <form onSubmit={save} onInput={() => setSaved(false)}>
+            <fieldset disabled={busy || loading}>
               <label>
                 {trEn("Kaydı giren kişi (beyan)", "Recorded by (self-reported)")}
                 <input
@@ -150,17 +190,12 @@ export default function QualityReview({ record, operator }) {
                 />
               </label>
               {Object.entries(rows).map(([key, row]) => (
-                <fieldset key={key}>
+                <fieldset key={key} className="quality-parameter">
                   <legend>
                     {PARAMS[key].label} ·{" "}
                     {record.packet.parameters[key].sensor_id}
                   </legend>
-                  <p>
-                    n={data.summaries[key].n} {trEn("· süre=", "· duration=")}
-                    {data.summaries[key].duration_s ?? trEn("yok", "not available")} {trEn("sn · SD=", "s · SD=")}
-                    {data.summaries[key].sample_sd?.toFixed(4) ?? trEn("yok", "not available")} ·{" "}
-                    {STABILITY_LABELS[data.summaries[key].stability] || data.summaries[key].stability}
-                  </p>
+                  <p>{samplesText(data.summaries[key])}</p>
                   <label>
                     {trEn("Karar ·", "Decision ·")} {PARAMS[key].label}
                     <select
@@ -172,15 +207,6 @@ export default function QualityReview({ record, operator }) {
                       <option value="unstable">{trEn("Kararsız", "Unstable")}</option>
                       <option value="invalid">{trEn("Geçersiz", "Invalid")}</option>
                     </select>
-                  </label>
-                  <label>
-                    {trEn("Gerekçe ·", "Reason ·")} {PARAMS[key].label}
-                    <input
-                      required
-                      maxLength={1000}
-                      value={row.reason}
-                      onChange={(e) => update(key, "reason", e.target.value)}
-                    />
                   </label>
                   <label>
                     {trEn("Kalibrasyon ·", "Calibration ·")} {PARAMS[key].label}
@@ -201,11 +227,22 @@ export default function QualityReview({ record, operator }) {
                         )
                         .map((c) => (
                           <option key={c.id} value={c.id}>
-                            {c.id} · {CALIBRATION_OUTCOMES[c.outcome] || c.outcome} · {c.performed_at}
+                            {localTime(c.performed_at)} · {CALIBRATION_OUTCOMES[c.outcome] || c.outcome} · {c.id.slice(0, 8)}
                           </option>
                         ))}
                     </select>
                   </label>
+                  {(row.status !== "unreviewed" || row.reason) && (
+                    <label>
+                      {trEn("Gerekçe ·", "Reason ·")} {PARAMS[key].label}
+                      <input
+                        required={row.status !== "unreviewed"}
+                        maxLength={1000}
+                        value={row.reason}
+                        onChange={(e) => update(key, "reason", e.target.value)}
+                      />
+                    </label>
+                  )}
                   <label>
                     <input
                       type="checkbox"
@@ -259,12 +296,19 @@ export default function QualityReview({ record, operator }) {
               </button>
             </fieldset>
           </form>
-          {!operator.session.authenticated && (
-            <p>{trEn("Düzenleme için operatör girişi gerekir.", "Sign in as an operator to edit.")}</p>
-          )}
-          <p>
-            {trEn("Kalibrasyon listesinde son 200 kayıt gösterilir. Uygun sensör/parametre/kaynak eşleşse bile tarih ve sonuç sunucuda ayrıca doğrulanır.", "The calibration list shows the latest 200 records. Even when the sensor, parameter and source match, the server also verifies the date and outcome.")}
-          </p>
+          {saved && <Saved>{trEn("Kalite değerlendirmesi kaydedildi.", "Quality review saved.")}</Saved>}
+          <details>
+            <summary>{trEn("Bu form nasıl doldurulur?", "How to fill in this form")}</summary>
+            <p>
+              {trEn("Yalnız karar verdiğiniz parametreleri değiştirin; diğerleri “İncelenmedi” olarak kaydedilir.", "Change only the parameters you decide on; the others are saved as “Unreviewed”.")}
+            </p>
+            <p>
+              {trEn("Örnek sayısı, pencere süresi ve örnek standart sapması ham veriden hesaplanır. Eşik girilmediyse stabilite kararı üretilmez. Eşiğin karşılanması otomatik ölçüm onayı değildir.", "Sample count, window duration and sample standard deviation are calculated from the raw data. No stability decision is generated without declared thresholds. Meeting a threshold does not automatically approve a measurement.")}
+            </p>
+            <p>
+              {trEn("Kalibrasyon listesinde son 200 kayıt gösterilir. Uygun sensör/parametre/kaynak eşleşse bile tarih ve sonuç sunucuda ayrıca doğrulanır.", "The calibration list shows the latest 200 records. Even when the sensor, parameter and source match, the server also verifies the date and outcome.")}
+            </p>
+          </details>
           <details>
             <summary>{trEn("Değerlendirme geçmişi ve ham istatistik özeti", "Review history and raw-sample statistics")}</summary>
             <pre className="api-json">{JSON.stringify(data, null, 2)}</pre>
@@ -291,10 +335,13 @@ function CalibrationForm({ record, csrf, onSaved }) {
   const [id, setId] = useState(() => crypto.randomUUID());
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
   async function save(event) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const fields = event.currentTarget;
+    const form = new FormData(fields);
     setBusy(true);
+    setSaved(false);
     setError("");
     try {
       const performed_at = new Date(form.get("performed")).toISOString();
@@ -324,6 +371,8 @@ function CalibrationForm({ record, csrf, onSaved }) {
         },
       });
       setId(crypto.randomUUID());
+      fields.reset();
+      setSaved(true);
       onSaved();
     } catch (e) {
       setError(e.message);
@@ -337,8 +386,7 @@ function CalibrationForm({ record, csrf, onSaved }) {
       <p>
         {trEn("Gerçek kalibrasyon yapıldıysa gerçek kayıt girin. Sentetik görevde kayıt da sentetik işaretlenir. Buradaki kayıt ölçüm değerlerini otomatik düzeltmez. Kaydedilen kayıt değiştirilemez; düzeltme için yeni kayıt gerekir.", "Enter a real record only after performing a real calibration. Records for synthetic missions are also marked synthetic. This record does not automatically correct measurement values. Saved records are immutable; corrections require a new record.")}
       </p>
-      {error && <p role="alert">{error}</p>}
-      <form onSubmit={save}>
+      <form onSubmit={save} onInput={() => setSaved(false)}>
         <fieldset disabled={busy}>
           <label>
             {trEn("Kalibrasyon parametresi", "Calibration parameter")}
@@ -393,6 +441,10 @@ function CalibrationForm({ record, csrf, onSaved }) {
           </button>
         </fieldset>
       </form>
+      {error && <p role="alert" className="notice warning">{error}</p>}
+      {saved && (
+        <Saved>{trEn("Kalibrasyon kaydedildi. Yukarıdaki “Kalibrasyon” alanından bu ölçüme bağlayabilirsiniz.", "Calibration saved. Link it to this measurement in the “Calibration” field above.")}</Saved>
+      )}
     </details>
   );
 }

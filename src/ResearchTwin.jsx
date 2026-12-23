@@ -2,11 +2,15 @@ import { trEn, isEnglish } from "./language.js";
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { Focus, Minus, Plus, RotateCcw, RotateCw } from "lucide-react";
 import { dataColor, PARAMS } from "./model.js";
+import { depthExaggeration } from "./research.js";
+
+const LABEL_PX = 21; // Screen height of a label, independent of zoom and canvas size.
 
 const located = (point) =>
   [point?.x_m, point?.north_m, point?.depth_m].every(Number.isFinite);
-const number = (value) => Number(value.toFixed(2)).toLocaleString(trEn("tr-TR", "en-GB"));
+const number = (value) => Number.isFinite(value) ? Number(value.toFixed(2)).toLocaleString(trEn("tr-TR", "en-GB")) : "—";
 
 function spacing(points, key, fallback) {
   const values = [...new Set(points.map((point) => point[key]))].sort((a, b) => a - b);
@@ -20,12 +24,15 @@ export default function ResearchTwin({
   parameter,
   model = "gp",
   uncertainty = false,
+  maxStd = 0,
   theme = "light",
 }) {
   const host = useRef(null);
   const engine = useRef(null);
   const helpId = useId();
   const [error, setError] = useState("");
+  const [hover, setHover] = useState(null);
+  const english = isEnglish();
   const palette = PARAMS[parameter];
   const points = useMemo(
     () => observations.filter((point) => located(point) && Number.isFinite(point.value)),
@@ -39,27 +46,24 @@ export default function ResearchTwin({
     }),
     [predictions, model, uncertainty],
   );
-  const maxStd = useMemo(() => Math.max(0, ...cells.map((point) => point.gp?.std || 0)), [cells]);
+  // The frame covers the whole query box, so it stays in place while the period changes.
   const bounds = useMemo(() => {
-    const all = [...points, ...cells];
-    if (!all.length) return null;
+    const all = [...points, ...predictions.filter(located)];
+    if (!all.length || (!points.length && !cells.length)) return null;
     return Object.fromEntries(["x_m", "north_m", "depth_m"].map((key) => [key, [
       Math.min(...all.map((point) => point[key])),
       Math.max(...all.map((point) => point[key])),
     ]]));
-  }, [points, cells]);
+  }, [points, cells, predictions]);
+  const usable = Boolean(bounds && palette);
+  const size = bounds && Object.fromEntries(Object.entries(bounds).map(([key, [min, max]]) => [key, max - min]));
+  const exaggeration = size ? depthExaggeration(Math.max(size.x_m, size.north_m), size.depth_m) : 1;
 
+  // Renderer, camera and controls live as long as the view. New data never moves the camera.
   useEffect(() => {
     const element = host.current;
     setError("");
-    engine.current = null;
-    if (!element || !bounds || !palette) return;
-    const spans = Object.values(bounds).map(([min, max]) => max - min);
-    const span = Math.max(...spans, 1);
-    if (!Number.isFinite(span)) {
-      setError(trEn("Koordinat aralığı 3D görünümde gösterilemiyor. Sayısal tabloyu kullanın.", "The coordinate range cannot be displayed in 3D. Use the numerical table."));
-      return;
-    }
+    if (!element || !usable) return;
     let renderer;
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -67,131 +71,93 @@ export default function ResearchTwin({
       setError(trEn("WebGL kullanılamıyor. Gözlem ve tahminlere aşağıdaki sayısal tablolardan erişebilirsiniz.", "WebGL is unavailable. Observations and estimates remain available in the numerical tables below."));
       return;
     }
-    const dark = theme === "dark";
+    const canvas = renderer.domElement;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setClearColor(dark ? "#10202a" : "#f4f8fa");
-    renderer.domElement.setAttribute("aria-hidden", "true");
-    element.appendChild(renderer.domElement);
+    canvas.setAttribute("aria-hidden", "true");
+    element.appendChild(canvas);
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(42, 1, span / 2000, span * 100);
-    const controls = new OrbitControls(camera, renderer.domElement);
+    const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 1000);
+    const controls = new OrbitControls(camera, canvas);
     controls.enableDamping = false;
-    controls.enablePan = true;
-    controls.minDistance = span * 0.08;
-    controls.maxDistance = span * 12;
-    const center = Object.fromEntries(Object.entries(bounds).map(([key, [min, max]]) => [key, min + (max - min) / 2]));
-    const position = (point) => new THREE.Vector3(
-      point.x_m - center.x_m,
-      -(point.depth_m - center.depth_m),
-      -(point.north_m - center.north_m),
-    );
-    const radius = Math.max(Math.hypot(...spans) / 2, 0.5);
-    const distance = radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.2;
-    const home = new THREE.Vector3(0.9, 0.8, 1.15).normalize().multiplyScalar(distance);
-    camera.position.copy(home);
-    camera.lookAt(0, 0, 0);
-    const materialCache = new Map();
-    function material(color, opacity = 1) {
-      const key = `${color}/${opacity}`;
-      if (!materialCache.has(key)) materialCache.set(key, new THREE.MeshBasicMaterial({
-        color, transparent: opacity < 1, opacity, depthWrite: opacity === 1,
-      }));
-      return materialCache.get(key);
-    }
-    const sphere = new THREE.SphereGeometry(Math.min(span * 0.009, 0.4), 16, 12);
-    for (const point of points) {
-      const sample = new THREE.Mesh(sphere, material(dataColor(point.value, parameter)));
-      sample.position.copy(position(point));
-      sample.renderOrder = 2;
-      scene.add(sample);
-      const edge = new THREE.Mesh(sphere, new THREE.MeshBasicMaterial({
-        color: dark ? "#ffffff" : "#102b3a", wireframe: true, transparent: true, opacity: 0.35,
-      }));
-      edge.position.copy(sample.position);
-      edge.scale.setScalar(1.05);
-      edge.renderOrder = 3;
-      scene.add(edge);
-    }
-    const box = new THREE.BoxGeometry(1, 1, 1);
-    const gridPoints = predictions.filter(located);
-    const size = [
-      spacing(gridPoints, "x_m", span * 0.025),
-      spacing(gridPoints, "depth_m", Math.min(span * 0.015, 0.3)),
-      spacing(gridPoints, "north_m", span * 0.025),
-    ].map((value) => value * 0.72);
-    for (const point of cells) {
-      const estimate = point[model];
-      const value = uncertainty
-        ? palette.min + (maxStd > 0 ? estimate.std / maxStd : 0) * (palette.max - palette.min)
-        : estimate.value;
-      const cell = new THREE.Mesh(box, material(dataColor(value, parameter), 0.26));
-      cell.position.copy(position(point));
-      cell.scale.set(...size);
-      scene.add(cell);
-    }
-    const foreground = dark ? "#d4e5ed" : "#354e5c";
-    const ranges = bounds;
-    const min = position({ x_m: ranges.x_m[0], north_m: ranges.north_m[1], depth_m: ranges.depth_m[1] });
-    const max = position({ x_m: ranges.x_m[1], north_m: ranges.north_m[0], depth_m: ranges.depth_m[0] });
-    const frame = new THREE.Box3Helper(new THREE.Box3(min, max), foreground);
-    scene.add(frame);
-    const textures = [];
-    function label(text, location) {
-      const canvas = document.createElement("canvas");
-      canvas.width = 768;
-      canvas.height = 96;
-      const context = canvas.getContext("2d");
-      if (!context) return;
-      context.fillStyle = dark ? "#10202a" : "#f4f8fa";
-      context.fillRect(0, 0, canvas.width, canvas.height);
-      context.fillStyle = foreground;
-      context.font = "34px sans-serif";
-      context.textAlign = "center";
-      context.textBaseline = "middle";
-      context.fillText(text, 384, 48);
-      const texture = new THREE.CanvasTexture(canvas);
-      textures.push(texture);
-      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthTest: false }));
-      sprite.scale.set(span * 0.48, span * 0.06, 1);
-      sprite.position.copy(location);
-      scene.add(sprite);
-    }
-    const origin = position({ x_m: ranges.x_m[0], north_m: ranges.north_m[0], depth_m: ranges.depth_m[0] });
-    const axes = [
-      ["x (m)", new THREE.Vector3(max.x, origin.y, origin.z), new THREE.Vector3(0, span * 0.04, span * 0.07)],
-      [trEn("Kuzey (m)", "North (m)"), new THREE.Vector3(origin.x, origin.y, min.z), new THREE.Vector3(-span * 0.07, span * 0.04, 0)],
-      [trEn("Derinlik (m) ↓", "Depth (m) ↓"), new THREE.Vector3(origin.x, min.y, origin.z), new THREE.Vector3(-span * 0.15, -span * 0.04, span * 0.04)],
-    ];
-    for (const [title, end, offset] of axes) {
-      const geometry = new THREE.BufferGeometry().setFromPoints([origin, end]);
-      scene.add(new THREE.Line(geometry, new THREE.LineBasicMaterial({ color: foreground })));
-      label(title, end.clone().add(offset));
-    }
-    let frameId = 0;
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let radius = 0, moved = false, targets = [], labels = [], frameId = 0;
     const render = () => {
       if (!frameId) frameId = window.requestAnimationFrame(() => {
         frameId = 0;
         renderer.render(scene, camera);
       });
     };
-    controls.addEventListener("change", render);
-    const resize = () => {
-      const width = Math.max(element.clientWidth, 1);
-      const height = Math.max(element.clientHeight, 1);
-      renderer.setSize(width, height);
-      camera.aspect = width / height;
-      camera.updateProjectionMatrix();
+    const reset = () => {
+      moved = false;
+      const distance = radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * 0.88 * Math.max(1, 1.7 / camera.aspect);
+      controls.target.set(0, 0, 0);
+      camera.position.set(0.62, 0.62, 1.2).normalize().multiplyScalar(distance);
+      controls.update();
       render();
     };
-    const observer = new ResizeObserver(resize);
-    observer.observe(element);
+    const sizeLabels = () => {
+      const height = 2 * LABEL_PX * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / (element.clientHeight || 1);
+      for (const label of labels) label.scale.set(height * label.userData.ratio, height, 1);
+    };
+    const resize = () => {
+      if (!element.clientWidth || !element.clientHeight) return; // Hidden page.
+      sizeLabels();
+      renderer.setSize(element.clientWidth, element.clientHeight);
+      camera.aspect = element.clientWidth / element.clientHeight;
+      camera.updateProjectionMatrix();
+      if (radius && !moved) reset();
+      else render();
+    };
+    const inspect = (event) => {
+      if (event.type === "pointermove" ? event.buttons : event.pointerType === "mouse") {
+        if (event.pointerType === "mouse") setHover(null);
+        return;
+      }
+      const box = canvas.getBoundingClientRect();
+      pointer.set((event.clientX - box.left) / box.width * 2 - 1, 1 - (event.clientY - box.top) / box.height * 2);
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(targets, false).map((hit) => hit.object.userData.hover);
+      setHover(hits.find((hit) => hit.measured) || hits[0] || null);
+    };
+    const leave = () => setHover(null);
+    const started = () => { moved = true; };
     const lost = (event) => {
       event.preventDefault();
       setError(trEn("WebGL bağlantısı kesildi. Sayısal tablolar kullanılabilir; görünümü yeniden açabilirsiniz.", "The WebGL context was lost. Numerical tables remain available; you can reopen the view."));
     };
-    renderer.domElement.addEventListener("webglcontextlost", lost);
+    controls.addEventListener("change", render);
+    controls.addEventListener("start", started);
+    canvas.addEventListener("pointermove", inspect);
+    canvas.addEventListener("pointerdown", inspect);
+    canvas.addEventListener("pointerleave", leave);
+    canvas.addEventListener("webglcontextlost", lost);
+    const observer = new ResizeObserver(resize);
+    observer.observe(element);
     engine.current = {
+      show(content, interactive, nextLabels, nextRadius, background) {
+        renderer.setClearColor(background);
+        scene.add(content);
+        targets = interactive;
+        labels = nextLabels;
+        sizeLabels();
+        if (Math.abs(nextRadius - radius) > radius * 0.1) {
+          radius = nextRadius;
+          camera.near = radius / 1000;
+          camera.far = radius * 100;
+          camera.updateProjectionMatrix();
+          controls.minDistance = radius * 0.15;
+          controls.maxDistance = radius * 12;
+          reset();
+        } else render();
+        return () => {
+          scene.remove(content);
+          targets = [];
+          labels = [];
+        };
+      },
       rotate(yaw, pitch = 0) {
+        moved = true;
         const spherical = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
         spherical.theta += yaw;
         spherical.phi = THREE.MathUtils.clamp(spherical.phi + pitch, 0.05, Math.PI - 0.05);
@@ -200,43 +166,157 @@ export default function ResearchTwin({
         render();
       },
       zoom(factor) {
+        moved = true;
         const offset = camera.position.clone().sub(controls.target);
         offset.setLength(THREE.MathUtils.clamp(offset.length() * factor, controls.minDistance, controls.maxDistance));
         camera.position.copy(controls.target).add(offset);
         controls.update();
         render();
       },
-      reset() {
-        controls.target.set(0, 0, 0);
-        camera.position.copy(home);
-        controls.update();
-        render();
-      },
+      reset,
     };
     resize();
     return () => {
       engine.current = null;
       observer.disconnect();
       controls.removeEventListener("change", render);
+      controls.removeEventListener("start", started);
       controls.dispose();
-      renderer.domElement.removeEventListener("webglcontextlost", lost);
+      canvas.removeEventListener("pointermove", inspect);
+      canvas.removeEventListener("pointerdown", inspect);
+      canvas.removeEventListener("pointerleave", leave);
+      canvas.removeEventListener("webglcontextlost", lost);
       if (frameId) window.cancelAnimationFrame(frameId);
-      const geometries = new Set([sphere, box]);
-      const materials = new Set(materialCache.values());
-      scene.traverse((object) => {
-        if (object.geometry) geometries.add(object.geometry);
-        for (const value of Array.isArray(object.material) ? object.material : [object.material]) {
-          if (value) materials.add(value);
-        }
-      });
-      for (const geometry of geometries) geometry.dispose();
-      for (const value of materials) value.dispose();
-      for (const texture of textures) texture.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
-      renderer.domElement.remove();
+      canvas.remove();
     };
-  }, [points, cells, bounds, palette, parameter, predictions, model, uncertainty, maxStd, theme]);
+  }, [usable]);
+
+  // Data, colours and labels of the current period.
+  useEffect(() => {
+    const view = engine.current;
+    setHover(null); // The old value belongs to another period.
+    if (!view || !bounds || !palette) return;
+    const dark = theme === "dark";
+    const ink = dark ? "#d4e5ed" : "#354e5c", paper = dark ? "#10202a" : "#f4f8fa";
+    const center = Object.fromEntries(Object.entries(bounds).map(([key, [min, max]]) => [key, min + (max - min) / 2]));
+    const position = (point) => new THREE.Vector3(
+      point.x_m - center.x_m,
+      -(point.depth_m - center.depth_m) * exaggeration,
+      -(point.north_m - center.north_m),
+    );
+    const spans = [size.x_m, size.depth_m * exaggeration, size.north_m];
+    const unit = Math.max(...spans, 1);
+    if (!Number.isFinite(unit)) {
+      setError(trEn("Koordinat aralığı 3D görünümde gösterilemiyor. Sayısal tabloyu kullanın.", "The coordinate range cannot be displayed in 3D. Use the numerical table."));
+      return;
+    }
+    const content = new THREE.Group();
+    const interactive = [];
+    const materials = new Map();
+    function material(color, opacity) {
+      const key = `${color}/${opacity}`;
+      // Measured points are drawn after the translucent estimates, so they are never hidden by them.
+      if (!materials.has(key)) materials.set(key, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: opacity === 1 }));
+      return materials.get(key);
+    }
+    const sphere = new THREE.SphereGeometry(unit * 0.013, 20, 14);
+    // A light and a dark ring keep every measurement visible on any colour of the volume.
+    const rings = [["#ffffff", 1.3], ["#102b3a", 1.5]].map(([color, scale]) => [
+      new THREE.MeshBasicMaterial({ color, side: THREE.BackSide, transparent: true }),
+      scale,
+    ]);
+    for (const point of points) {
+      const sample = new THREE.Mesh(sphere, material(dataColor(point.value, parameter), 1));
+      sample.position.copy(position(point));
+      sample.renderOrder = 3;
+      sample.userData.hover = { measured: true, point };
+      for (const [ring, scale] of rings) {
+        const edge = new THREE.Mesh(sphere, ring);
+        edge.position.copy(sample.position);
+        edge.scale.setScalar(scale);
+        edge.renderOrder = 2;
+        content.add(edge);
+      }
+      content.add(sample);
+      interactive.push(sample);
+    }
+    const grid = predictions.filter(located);
+    const box = new THREE.BoxGeometry(
+      spacing(grid, "x_m", unit * 0.025) * 0.86,
+      spacing(grid, "depth_m", Math.min(unit * 0.015, 0.3)) * exaggeration * 0.34,
+      spacing(grid, "north_m", unit * 0.025) * 0.86,
+    );
+    for (const point of cells) {
+      const estimate = point[model];
+      const value = uncertainty
+        ? palette.min + (maxStd > 0 ? estimate.std / maxStd : 0) * (palette.max - palette.min)
+        : estimate.value;
+      const cell = new THREE.Mesh(box, material(dataColor(value, parameter), 0.36));
+      cell.position.copy(position(point));
+      cell.userData.hover = { measured: false, point };
+      content.add(cell);
+      interactive.push(cell);
+    }
+    const [halfX, halfY, halfZ] = spans.map((value) => value / 2);
+    content.add(new THREE.Box3Helper(new THREE.Box3(new THREE.Vector3(-halfX, -halfY, -halfZ), new THREE.Vector3(halfX, halfY, halfZ)), ink));
+    const labels = [];
+    function label(text, x, y, z, [anchorX, anchorY] = [0.5, 0.5]) {
+      const canvas = document.createElement("canvas");
+      const context = canvas.getContext("2d");
+      if (!context) return;
+      const font = "600 40px system-ui, sans-serif";
+      context.font = font;
+      canvas.width = Math.ceil(context.measureText(text).width) + 24;
+      canvas.height = 60;
+      context.font = font;
+      context.fillStyle = paper;
+      context.globalAlpha = 0.86;
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.globalAlpha = 1;
+      context.fillStyle = ink;
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.fillText(text, canvas.width / 2, 32);
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthTest: false, sizeAttenuation: false }));
+      sprite.userData.ratio = canvas.width / canvas.height;
+      sprite.center.set(anchorX, anchorY);
+      sprite.position.set(x, y, z);
+      sprite.renderOrder = 4;
+      labels.push(sprite);
+      content.add(sprite);
+    }
+    label(`${trEn("Doğu", "East")} ${number(bounds.x_m[0])} → ${number(bounds.x_m[1])} m`, 0, -halfY, halfZ + unit * 0.04, [0.5, 1]);
+    label(`${trEn("Kuzey", "North")} ${number(bounds.north_m[0])} → ${number(bounds.north_m[1])} m`, halfX + unit * 0.04, -halfY, 0, [0.4, 1]);
+    const depths = [...new Set(grid.map((point) => point.depth_m))].sort((a, b) => a - b);
+    for (const depth of depths.length && depths.length <= 6 ? depths : bounds.depth_m)
+      label(`${number(depth)} m`, -halfX - unit * 0.02, -(depth - center.depth_m) * exaggeration, halfZ, [1, 0.5]);
+    label(trEn("Derinlik ↓", "Depth ↓"), -halfX - unit * 0.02, halfY + unit * 0.02, halfZ, [1, -0.6]);
+    const stations = new Map();
+    for (const point of points) {
+      const shallowest = stations.get(point.station_id);
+      if (!shallowest || point.depth_m < shallowest.depth_m) stations.set(point.station_id, point);
+    }
+    if (stations.size <= 16)
+      for (const [id, point] of stations) {
+        const top = position(point);
+        label(id, top.x, top.y, top.z, [0.5, -0.55]);
+      }
+    const hide = view.show(content, interactive, labels, Math.max(Math.hypot(...spans) / 2, 0.5), paper);
+    return () => {
+      hide();
+      const disposable = new Set([sphere, box, ...materials.values()]);
+      content.traverse((object) => {
+        if (object.geometry) disposable.add(object.geometry);
+        if (object.material) disposable.add(object.material);
+        if (object.material?.map) disposable.add(object.material.map);
+      });
+      for (const item of disposable) item.dispose();
+    };
+  }, [points, cells, bounds, predictions, palette, parameter, model, uncertainty, maxStd, theme, exaggeration, english, usable]);
 
   function keyboard(event) {
     const actions = {
@@ -255,32 +335,36 @@ export default function ResearchTwin({
     }
   }
   if (!palette) return <p role="status">{trEn("3D görünüm için desteklenen bir parametre seçin.", "Select a supported parameter for the 3D view.")}</p>;
-  const gradient = Array.from({ length: 9 }, (_, i) => dataColor(palette.min + (palette.max - palette.min) * i / 8, parameter));
   const disabled = !bounds || Boolean(error);
+  const buttons = [
+    [RotateCcw, trEn("Sola döndür", "Rotate left"), () => engine.current?.rotate(-0.3)],
+    [RotateCw, trEn("Sağa döndür", "Rotate right"), () => engine.current?.rotate(0.3)],
+    [Plus, trEn("Yaklaş", "Zoom in"), () => engine.current?.zoom(0.8)],
+    [Minus, trEn("Uzaklaş", "Zoom out"), () => engine.current?.zoom(1.25)],
+    [Focus, trEn("Kamerayı sıfırla", "Reset camera"), () => engine.current?.reset()],
+  ];
   return (
     <section className="research-twin" aria-label={trEn("Araştırma verilerinin üç boyutlu görünümü", "Three-dimensional research data view")}>
-      <h3>{trEn("3D ölçüm ve", "3D observations and")} {model === "gp" ? "GP" : "IDW"} {trEn("tahmin hacmi", "estimate volume")}</h3>
-      <p id={helpId}>{trEn("Küreler gözlem, saydam kutular desteklenen sorgu ızgarasıdır. Yerel metre koordinatları; derinlik aşağı doğru artar. Eksen ölçekleri eşittir. Kıyı ve batimetri gösterilmez.", "Spheres represent observations; translucent boxes represent supported query points. Coordinates are local metres, with depth increasing downwards. All axes use the same scale. Shoreline and bathymetry are not shown.")}</p>
-      <div className="toolbar" role="group" aria-label={trEn("3D kamera kontrolleri", "3D camera controls")} style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 8 }}>
-        <button type="button" className="btn" disabled={disabled} onClick={() => engine.current?.rotate(-0.2)}>{trEn("Sola döndür", "Rotate left")}</button>
-        <button type="button" className="btn" disabled={disabled} onClick={() => engine.current?.rotate(0.2)}>{trEn("Sağa döndür", "Rotate right")}</button>
-        <button type="button" className="btn" disabled={disabled} onClick={() => engine.current?.zoom(0.8)}>{trEn("Yaklaş", "Zoom in")}</button>
-        <button type="button" className="btn" disabled={disabled} onClick={() => engine.current?.zoom(1.25)}>{trEn("Uzaklaş", "Zoom out")}</button>
-        <button type="button" className="btn" disabled={disabled} onClick={() => engine.current?.reset()}>{trEn("Kamerayı sıfırla", "Reset camera")}</button>
-      </div>
       {error && <p role="status" className="notice warning">{error}</p>}
-      {!bounds && <p role="status">{trEn("Bu seçimde konumlu gözlem veya desteklenen tahmin yok.", "This selection has no positioned observations or supported estimates.")}</p>}
-      <div ref={host} tabIndex={disabled ? -1 : 0} role="region" aria-label={trEn("Etkileşimli 3D görünüm: oklarla döndürün, artı eksi ile yakınlaştırın, Home ile sıfırlayın", "Interactive 3D view: rotate with the arrow keys, zoom with plus and minus, reset with Home")} aria-describedby={helpId} onKeyDown={keyboard}
-        style={{ width: "100%", height: bounds && !error ? "clamp(300px, 42vw, 460px)" : 0, overflow: "hidden", borderRadius: 8 }} />
-      {bounds && <p>{points.length} {trEn("gözlem ·", "observations ·")} {cells.length} {trEn("tahmin noktası · x:", "estimate points · x:")} {number(bounds.x_m[0])}–{number(bounds.x_m[1])} {trEn("m · kuzey:", "m · north:")} {number(bounds.north_m[0])}–{number(bounds.north_m[1])} {trEn("m · derinlik:", "m · depth:")} {number(bounds.depth_m[0])}–{number(bounds.depth_m[1])} m</p>}
-      <div aria-label={trEn("3D renk ve biçim göstergesi", "3D colour and shape legend")}>
-        <p>{trEn("● Küre: gözlem değeri · ▧ Kutu:", "● Sphere: observation value · ▧ Box:")} {uncertainty ? trEn("GP standart sapması", "GP standard deviation") : trEn("interpolasyon", "interpolation")}</p>
-        {uncertainty && model !== "gp" ? <p>{trEn("IDW istatistiksel belirsizlik üretmez. Belirsizlik için GP seçin.", "IDW does not provide statistical uncertainty. Select GP to inspect model uncertainty.")}</p> : <>
-          <div aria-hidden="true" style={{ height: 12, maxWidth: 360, borderRadius: 4, background: `linear-gradient(to right, ${gradient.join(",")})` }} />
-          <p>{uncertainty ? (isEnglish() ? `GP σ: 0–${number(maxStd)} ${palette.unit}; the colour range is scaled to this result. This uncertainty has not been calibrated against field data.` : `GP σ: 0–${number(maxStd)} ${palette.unit}; renk aralığı bu sonuca göre ölçeklenir. Bu, saha kalibrasyonlu güven değildir.`) : `${palette.label}: ${palette.min}–${palette.max} ${palette.unit}`}</p>
-        </>}
+      {!bounds && <p role="status" className="notice info">{trEn("Bu seçimde konumlu gözlem veya desteklenen tahmin yok.", "This selection has no positioned observations or supported estimates.")}</p>}
+      <div className="research-canvas" hidden={disabled}>
+        <div ref={host} className="webgl-host" tabIndex={disabled ? -1 : 0} role="region" aria-label={trEn("Etkileşimli 3D görünüm: oklarla döndürün, artı eksi ile yakınlaştırın, Home ile sıfırlayın", "Interactive 3D view: rotate with the arrow keys, zoom with plus and minus, reset with Home")} aria-describedby={helpId} onKeyDown={keyboard} />
+        <div className="research-camera" role="group" aria-label={trEn("3D kamera kontrolleri", "3D camera controls")}>
+          {buttons.map(([Icon, label, action]) => <button type="button" className="icon-btn" key={label} title={label} aria-label={label} disabled={disabled} onClick={action}><Icon size={18} /></button>)}
+        </div>
+        {hover && <div className="scene-tooltip">
+          <strong>{hover.measured
+            ? `${hover.point.station_id} · ${number(hover.point.value)} ${palette.unit}`
+            : uncertainty ? `σ ${number(hover.point.gp.std)} ${palette.unit}` : `${number(hover.point[model].value)} ${palette.unit}`}</strong>
+          <span>{hover.measured ? trEn("Ölçüm", "Observation") : trEn("Model tahmini", "Model estimate")} · {number(hover.point.depth_m)} {trEn("m derinlik", "m deep")}</span>
+          <span>{trEn("Doğu", "East")} {number(hover.point.x_m)} m · {trEn("Kuzey", "North")} {number(hover.point.north_m)} m</span>
+        </div>}
+        {!hover && <p className="research-hint">{trEn("Döndürmek için sürükleyin · değeri görmek için bir noktanın üzerine gelin veya dokunun", "Drag to rotate · hover over or tap a point to see its value")}</p>}
+        {exaggeration > 1 && <span className="chip research-exaggeration">{isEnglish() ? `Depth drawn ${exaggeration}× larger` : `Derinlik ${exaggeration}× büyütülmüş`}</span>}
       </div>
-      <p><small>{trEn("Sürükleyerek döndürün, tekerlekle yakınlaştırın; klavyede oklar, +/− ve Home. Sayısal değerler aşağıdaki tablolarda korunur.", "Drag to rotate and use the wheel to zoom, or use the arrow keys, +/− and Home. Numerical values remain available in the tables below.")}</small></p>
+      <p id={helpId} className="sr-only">
+        {trEn("Küreler ölçüm, saydam kutular model tahminidir. Değerlerin tamamı sayısal tablolardadır.", "Spheres are observations and translucent boxes are model estimates. All values are in the numerical tables.")}
+      </p>
     </section>
   );
 }

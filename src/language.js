@@ -27,3 +27,15 @@ export function setLanguage(next) {
     // The current session can still switch languages.
   }
 }
+
+// "%43" in Turkish, "43%" in English.
+export const percent = (value) => trEn(`%${value}`, `${value}%`);
+
+// Numbers for reading, with the decimal separator of the chosen language.
+export function decimal(value, digits) {
+  return value.toLocaleString(isEnglish() ? "en-GB" : "tr-TR", {
+    useGrouping: false,
+    minimumFractionDigits: digits ?? 0,
+    maximumFractionDigits: digits ?? 6,
+  });
+}

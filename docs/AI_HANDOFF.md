@@ -24,7 +24,7 @@ Repo: https://github.com/bugractnky/aquatwin-studio
 | Sürümlü ölçüm sözleşmesi | Uygulandı | `backend/app/schemas.py`, `docs/MEASUREMENT_CONTRACT.md` |
 | FastAPI/PostgreSQL ölçüm akışı | Uygulandı | `backend/app/main.py`, `backend/app/db.py`, `backend/migrations/001_initial.sql` |
 | Harici deterministik örnek gönderici | Uygulandı | `backend/send_sample.py` |
-| API görev seçimi, tablo ve şematik 3D ölçüm noktaları | Uygulandı | `src/ApiWorkspace.jsx`, `src/api.js` |
+| API görev seçimi, tablo ve şematik 3D ölçüm noktaları | Uygulandı | `src/ApiWorkspace.jsx`, `src/MissionOverview.jsx`, `src/api.js` |
 | Kalıcı görev planı ve operatör oturumu | Uygulandı (M3 branch teslimi) | `src/PlanEditor.jsx`, `src/MissionPlan.jsx`, `backend/app/plans.py`, `backend/app/operator.py` |
 | Fiziksel bot/vinç kontrolü ve sensör sürücüleri | Uygulanmadı | Donanım ve protokol bekleniyor |
 | Telemetri/olay API ve izleme paneli | Uygulandı (M4 branch teslimi) | `backend/app/telemetry.py`, `src/TelemetryPanel.jsx`; gerçek donanım ve komut onayı yok |
@@ -58,11 +58,14 @@ API: backend/send_sample.py veya gelecekte cihaz adaptörü
 | Dosya | Sorumluluk |
 | --- | --- |
 | `src/SourceApp.jsx` | Demo/API seçimi; aynı anda iki görev kaynağı çalıştırmaz |
-| `src/App.jsx` | Eski demo çalışma alanları; API'ye geçiş düğmesi |
+| `src/App.jsx` | Demo çalışma alanları; API alanına ve 4D sayfasına geçiş |
 | `src/useMission.js` | Tarayıcıdaki demo zamanlayıcısı ve localStorage; fiziksel kontrol değil |
 | `src/model.js` | Sentetik ölçüm, demo durum makinesi, IDW, CSV, filtreler |
 | `src/api.js` | Sözleşmeden görüntüleme modeline dönüşüm; birim/eksik değer ve sahne uygunluğu |
-| `src/ApiWorkspace.jsx` | Sunucu görevlerini/ölçümlerini okuma; hata ve son başarılı veri durumu |
+| `src/Shell.jsx` | İki alanın ortak menüsü, üst çubuğu ve telefon menüsü |
+| `src/ApiWorkspace.jsx` | Sunucu görevlerini/ölçümlerini okuma; altı sayfa, görev seçimi, hata ve son başarılı veri durumu |
+| `src/ResearchPanel.jsx` | 4D görünüm: hazır görev seçimi, otomatik hesap, dönem oynatma, model ayarları |
+| `src/language.js`, `src/serverMessages.js` | Türkçe/İngilizce metin, ekrandaki sayı biçimi, sunucu iletilerinin Türkçesi |
 | `src/components.jsx` | Ortak tablo, demo profili ve dialog bileşenleri |
 | `src/Twin.jsx` | Şematik Three.js sahnesi; API modunda bot/vinç/rota gizlenir |
 | `backend/app/schemas.py` | Sözleşmenin yürütülebilir doğrulaması |
@@ -71,7 +74,7 @@ API: backend/send_sample.py veya gelecekte cihaz adaptörü
 | `backend/migrations/` | Numaralı veritabanı şema değişiklikleri |
 | `backend/tests/test_api.py` | Gerçek PostgreSQL ile API testleri |
 | `src/*.test.js` | Frontend model/adaptör testleri |
-| `e2e/measurement-flow.spec.js` | Gerçek API/DB üzerinden Playwright senaryoları |
+| `e2e/*.spec.js` | Gerçek API/DB üzerinden Playwright senaryoları; sayfa açma yardımcıları `e2e/pages.js` |
 
 Ölçüm route'ları `backend/app/main.py`, planlar `backend/app/plans.py`, operatör oturumu `backend/app/operator.py` içinde bulunur. Yeni görev/telemetri modülleri büyürken route ve servisleri ayır; sırf stil için bütün backend'i yeniden yazma. Framework değiştirme veya ayrı repo açma mevcut planın parçası değildir.
 

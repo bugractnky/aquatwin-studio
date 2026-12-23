@@ -15,23 +15,29 @@ export default function SourceApp() {
       return "demo";
     }
   });
-  function select(value) {
+  const [startPage, setStartPage] = useState("");
+  function select(value, page = "") {
     try {
       localStorage.setItem("aquatwin-source", value);
     } catch {}
+    setStartPage(page);
     setSource(value);
   }
   return source === "demo" ? (
-    <App onLanguage={changeLanguage} onOpenApi={() => select("api")} />
+    <App onLanguage={changeLanguage} onOpenApi={(page) => select("api", page)} />
   ) : (
     <Suspense
       fallback={
-        <main className="api-workspace">
-          <h1>{trEn("API çalışma alanı yükleniyor…", "Loading API workspace…")}</h1>
+        <main className="empty-state">
+          <p role="status">{trEn("API çalışma alanı yükleniyor…", "Loading API workspace…")}</p>
         </main>
       }
     >
-      <ApiWorkspace onLanguage={changeLanguage} onOpenDemo={() => select("demo")} />
+      <ApiWorkspace
+        startPage={startPage}
+        onLanguage={changeLanguage}
+        onOpenDemo={() => select("demo")}
+      />
     </Suspense>
   );
 }

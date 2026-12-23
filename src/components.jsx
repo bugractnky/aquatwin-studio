@@ -1,5 +1,5 @@
-import { trEn, isEnglish } from "./language.js";
-import { formatReading, QUALITY_LABELS } from "./api.js";
+import { trEn, isEnglish, decimal } from "./language.js";
+import { formatReading, localTime, QUALITY_LABELS } from "./api.js";
 import React, { useEffect, useRef, useState } from "react";
 import {
   X,
@@ -48,6 +48,14 @@ export function Badge({ quality = "ok", children }) {
     </span>
   );
 }
+export function Saved({ children }) {
+  return (
+    <p className="saved-note" role="status">
+      <CheckCircle2 size={18} />
+      {children}
+    </p>
+  );
+}
 export function downloadRecords(rows, name = "aquatwin") {
   const url = URL.createObjectURL(
     new Blob([csv(rows)], { type: "text/csv;charset=utf-8" }),
@@ -58,14 +66,85 @@ export function downloadRecords(rows, name = "aquatwin") {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+export function PageIntro({ eyebrow, title, text, children }) {
+  return (
+    <div className="page-intro">
+      <div>
+        {eyebrow && <div className="eyebrow">{eyebrow}</div>}
+        <h1>{title}</h1>
+        {text && <p>{text}</p>}
+      </div>
+      {children && <div className="primary-actions">{children}</div>}
+    </div>
+  );
+}
+export function Metric({ label, value, unit, text, warning }) {
+  return (
+    <section className={`metric ${warning ? "metric-warning" : ""}`}>
+      <span>{label}</span>
+      <strong>
+        {value}
+        <small>{unit}</small>
+      </strong>
+      <p>
+        {warning && <AlertTriangle size={15} />} {text}
+      </p>
+    </section>
+  );
+}
+// Secondary information stays available without filling the page.
+export function Fold({ title, hint, children, ...props }) {
+  return (
+    <details className="panel fold" {...props}>
+      <summary>
+        <span>{title}</span>
+        {hint && <small>{hint}</small>}
+      </summary>
+      <div className="fold-body">{children}</div>
+    </details>
+  );
+}
+// A browser cannot point at an invalid field inside a closed section, so open it first.
+export function revealInvalid(event) {
+  for (
+    let section = event.target.closest("details");
+    section;
+    section = section.parentElement.closest("details")
+  )
+    section.open = true;
+}
+export function ColorScale({ title, unit, min, max, colors }) {
+  const text = (value) =>
+    value.toLocaleString(trEn("tr-TR", "en-GB"), { maximumFractionDigits: 2 });
+  return (
+    <div className="color-scale">
+      <div className="scale-title">
+        {title}
+        {unit && ` · ${unit}`}
+      </div>
+      <div
+        className="ramp"
+        aria-hidden="true"
+        style={{ background: `linear-gradient(to right, ${colors.join(",")})` }}
+      />
+      <div className="scale-ticks">
+        <span>{text(min)}</span>
+        <span>{text((min + max) / 2)}</span>
+        <span>{text(max)}</span>
+      </div>
+    </div>
+  );
+}
 export function Dialog({ title, children, onClose, className = "" }) {
   const ref = useRef();
+  const latestClose = useRef(onClose);
+  latestClose.current = onClose;
   useEffect(() => {
     const d = ref.current;
     d.showModal();
     const close = (e) => {
       e.preventDefault();
-      onClose();
+      latestClose.current();
     };
     d.addEventListener("cancel", close);
     return () => {
@@ -107,7 +186,12 @@ export function Profile({ records, param, station }) {
     T = 25,
     B = 42;
   const X = (v) => L + ((v - p.min) / (p.max - p.min)) * (W - L - R),
-    Y = (d) => T + (d / Math.ceil(st.bottom)) * (H - T - B);
+    Y = (d) => T + (d / Math.ceil(st.bottom)) * (H - T - B),
+    // The value is written on the side of the point that the line leaves free.
+    risesAt = (i) => {
+      const from = rows[i + 1] ? i : i - 1;
+      return from >= 0 && rows[from + 1][param] > rows[from][param];
+    };
   return (
     <section className="panel profile-panel">
       <div className="panel-head">
@@ -117,14 +201,14 @@ export function Profile({ records, param, station }) {
             {p.label} {trEn("/ derinlik ·", "/ depth ·")} {rows.length}/{targets(st).length} {trEn("hedef ölçüldü", "targets measured")}
           </p>
         </div>
-        <span className="chip">{trEn("Dip:", "Bottom:")} {st.bottom.toFixed(1)} m</span>
+        <span className="chip">{trEn("Dip:", "Bottom:")} {decimal(st.bottom, 1)} m</span>
       </div>
       <svg
         ref={plotRef}
         viewBox={`0 0 ${W} ${H}`}
         className="profile-svg"
         role="img"
-        aria-label={(isEnglish() ? `Station ${station} profile. ${rows.map((r) => `${r.depth} metres: ${r[param]} ${p.unit}`).join("; ") || "No data yet"}.` : `${station} istasyonu profili. ${rows.map((r) => `${r.depth} metre: ${r[param]} ${p.unit}`).join("; ") || "Henüz veri yok"}.`)}
+        aria-label={(isEnglish() ? `Station ${station} profile. ${rows.map((r) => `${decimal(r.depth)} m: ${decimal(r[param], p.digits)} ${p.unit}`).join("; ") || "No data yet"}.` : `${station} istasyonu profili. ${rows.map((r) => `${decimal(r.depth)} m: ${decimal(r[param], p.digits)} ${p.unit}`).join("; ") || "Henüz veri yok"}.`)}
       >
         {Array.from({ length: Math.ceil(st.bottom) + 1 }, (_, d) => (
           <g key={d}>
@@ -148,7 +232,7 @@ export function Profile({ records, param, station }) {
               y={H - 17}
               textAnchor="middle"
             >
-              {(p.min + t * (p.max - p.min)).toFixed(param === "ec" ? 0 : 1)}
+              {decimal(p.min + t * (p.max - p.min), param === "ec" ? 0 : 1)}
             </text>
           </g>
         ))}
@@ -158,7 +242,7 @@ export function Profile({ records, param, station }) {
           stroke="var(--accent)"
           strokeWidth="2.5"
         />
-        {rows.map((r) => (
+        {rows.map((r, i) => (
           <g key={r.id}>
             <circle
               cx={X(r[param])}
@@ -170,10 +254,10 @@ export function Profile({ records, param, station }) {
             />
             <text
               x={X(r[param]) + 10}
-              y={Y(r.depth) - 9}
+              y={Y(r.depth) + (risesAt(i) ? -8 : 16)}
               className="plot-value"
             >
-              {r[param].toFixed(p.digits)}
+              {decimal(r[param], p.digits)}
             </text>
           </g>
         ))}
@@ -193,7 +277,7 @@ export function Profile({ records, param, station }) {
 export function RecordDetail({ record: r, onClose }) {
   return (
     <Dialog
-      title={(isEnglish() ? `${r.station} · ${r.depth.toFixed(1)} m measurement` : `${r.station} · ${r.depth.toFixed(1)} m ölçümü`)}
+      title={(isEnglish() ? `${r.station} · ${decimal(r.depth, 1)} m measurement` : `${r.station} · ${decimal(r.depth, 1)} m ölçümü`)}
       onClose={onClose}
       className="record-dialog"
     >
@@ -207,40 +291,39 @@ export function RecordDetail({ record: r, onClose }) {
           <div>
             <dt>{trEn("Ölçüm zamanı", "Measurement time")}</dt>
             <dd>
-              {new Date(r.time).toLocaleString(trEn("tr-TR", "en-GB"), {
-                timeZone: "Europe/Istanbul",
-              })}{" "}
-              TRT
+              {localTime(r.time)} TRT
             </dd>
           </div>
           <div>
             <dt>{trEn("Konum (yerel metre)", "Position (local metres)")}</dt>
             <dd>
-              x {r.x} {trEn("· kuzey", "· north")} {r.z}
+              {trEn("doğu", "east")} {r.x} m · {trEn("kuzey", "north")} {r.z} m
             </dd>
           </div>
           <div>
             <dt>{trEn("Sensör / örnek", "Sensor / samples")}</dt>
             <dd>
-              {r.sensor} · {r.n} {trEn("örnek", "samples")}
+              {r.sensor} · {r.n} {trEn("ham örnek", "raw samples")}
             </dd>
           </div>
           <div>
             <dt>{trEn("DO standart sapması", "DO standard deviation")}</dt>
-            <dd>{r.do_sd.toFixed(2)} mg/L</dd>
+            <dd>{decimal(r.do_sd, 2)} mg/L</dd>
           </div>
         </dl>
         <div className={`notice ${r.quality === "ok" ? "info" : "warning"}`}>
-          <strong>
-            {r.quality === "ok"
-              ? trEn("Kalite kontrolü geçti", "Passed quality control")
-              : trEn("Modelden hariç tutuldu", "Excluded from model")}
-          </strong>
-          <p>{r.reason === "30 örneklik sentetik pencere stabil."
-            ? trEn(r.reason, "The 30-sample synthetic window is stable.")
-            : r.reason === "DO standart sapması demo sınırını aştı (0,30 mg/L)."
-              ? trEn(r.reason, "DO standard deviation exceeded the demo limit (0.30 mg/L).")
-              : r.reason}</p>
+          <div>
+            <strong>
+              {r.quality === "ok"
+                ? trEn("Kalite kontrolünden geçti", "Passed quality control")
+                : trEn("Tahmin hesabına katılmadı", "Excluded from estimates")}
+            </strong>
+            <p>{r.reason === "30 örneklik sentetik pencere stabil."
+              ? trEn(r.reason, "The 30-sample synthetic window is stable.")
+              : r.reason === "DO standart sapması demo sınırını aştı (0,30 mg/L)."
+                ? trEn(r.reason, "DO standard deviation exceeded the demo limit (0.30 mg/L).")
+                : r.reason}</p>
+          </div>
         </div>
         <h3>{trEn("Sensör değerleri", "Sensor values")}</h3>
         <div className="sensor-grid">
@@ -248,7 +331,7 @@ export function RecordDetail({ record: r, onClose }) {
             <div key={k}>
               <span>{p.label}</span>
               <strong>
-                {r[k].toFixed(p.digits)} <small>{p.unit}</small>
+                {decimal(r[k], p.digits)} <small>{p.unit}</small>
               </strong>
             </div>
           ))}
@@ -273,8 +356,8 @@ export function RecordDetail({ record: r, onClose }) {
                 {r.raw?.map((v, i) => (
                   <tr key={i}>
                     <td>{i + 1}</td>
-                    <td>{v.do}</td>
-                    <td>{v.temp}</td>
+                    <td>{decimal(v.do, 3)}</td>
+                    <td>{decimal(v.temp, 3)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -310,14 +393,14 @@ function RawChart({ raw = [], mean }) {
       ref={plotRef}
       viewBox={`0 0 ${width} 150`}
       role="img"
-      aria-label={(isEnglish() ? `Raw DO values range from ${min.toFixed(2)} to ${max.toFixed(2)} mg/L.` : `Ham DO değerleri ${min.toFixed(2)} ile ${max.toFixed(2)} mg/L arasında.`)}
+      aria-label={(isEnglish() ? `Raw DO values range from ${decimal(min, 2)} to ${decimal(max, 2)} mg/L.` : `Ham DO değerleri ${decimal(min, 2)} ile ${decimal(max, 2)} mg/L arasında.`)}
       className="raw-chart"
     >
       <text x="4" y="17">
-        {max.toFixed(2)}
+        {decimal(max, 2)}
       </text>
       <text x="4" y="126">
-        {min.toFixed(2)}
+        {decimal(min, 2)}
       </text>
       <line x1="53" x2={width - 10} y1="130" y2="130" className="plot-grid" />
       <polyline
@@ -377,7 +460,7 @@ export function RecordsTable({
             </span>
           </h2>
           <p>
-            {trEn("Bir kaydı açarak ham pencereyi, kalibrasyonu ve kalite nedenini inceleyin.", "Open a record to inspect its raw window, calibration and quality reason.")}
+            {trEn("“Kaydı aç” ile bir ölçümün ham verisini, kalibrasyonunu ve kalite gerekçesini görün.", "Use “Open record” to see the raw data, calibration and quality reason of a measurement.")}
           </p>
         </div>
         <button
@@ -389,7 +472,7 @@ export function RecordsTable({
           disabled={!rows.length}
         >
           <Download size={17} />
-          {rows.length} {trEn("kaydı indir", "records to download")}
+          {isEnglish() ? `Download ${rows.length} record${rows.length === 1 ? "" : "s"}` : `${rows.length} kaydı indir`}
         </button>
       </div>
       <div className="table-filters">
@@ -425,7 +508,7 @@ export function RecordsTable({
             <option value="all">{trEn("Tüm derinlikler", "All depths")}</option>
             {depthOptions.map((d) => (
               <option key={d} value={d}>
-                {d} m
+                {decimal(d)} m
               </option>
             ))}
           </select>
@@ -485,7 +568,7 @@ export function RecordsTable({
                   </button>
                 </th>
               ))}
-              <th scope="col">{trEn("Ayrıntı", "Details")}</th>
+              <th scope="col" className="row-action">{trEn("Ayrıntı", "Details")}</th>
             </tr>
           </thead>
           <tbody>
@@ -495,12 +578,8 @@ export function RecordsTable({
                 className={r.id === selectedId ? "row-selected" : ""}
               >
                 <th scope="row">{r.station}</th>
-                <td>
-                  {new Date(r.time).toLocaleTimeString(trEn("tr-TR", "en-GB"), {
-                    timeZone: "Europe/Istanbul",
-                  })}
-                </td>
-                <td>{r.depth.toFixed(1)} m</td>
+                <td>{localTime(r.time)}</td>
+                <td>{decimal(r.depth, 1)} m</td>
                 <td>{formatReading(r.temp, 1, "°C")}</td>
                 <td>{formatReading(r.ph, 2)}</td>
                 <td>{formatReading(r.do, 2, "mg/L")}</td>
@@ -509,10 +588,10 @@ export function RecordsTable({
                 <td>
                   <Badge quality={r.quality} />
                 </td>
-                <td>
+                <td className="row-action">
                   <button
                     className="btn small"
-                    aria-label={(isEnglish() ? `Open record ${r.id} at ${r.station}, ${r.depth} metres` : `${r.station} ${r.depth} metre ${r.id} kaydını aç`)}
+                    aria-label={(isEnglish() ? `Open record ${r.id} at ${r.station}, ${decimal(r.depth)} metres` : `${r.station} ${decimal(r.depth)} metre ${r.id} kaydını aç`)}
                     onClick={() => onSelect(r)}
                   >
                     {trEn("Kaydı aç", "Open record")}
@@ -533,7 +612,7 @@ export function RecordsTable({
         </div>
       )}
       <div className="panel-foot">
-        {trEn("Saatler Türkiye saati (UTC+3); CSV zamanları ISO UTC olarak korunur. Kararsız ölçümler interpolasyona katılmaz.", "Times use Türkiye time (UTC+3); CSV timestamps remain ISO UTC. Unstable measurements are excluded from interpolation.")}
+        {trEn("Saatler Türkiye saati (UTC+3); indirilen CSV dosyasında ISO UTC kullanılır. Kararsız ölçümler tahmin hesabına katılmaz.", "Times use Türkiye time (UTC+3); the downloaded CSV uses ISO UTC. Unstable measurements are excluded from estimates.")}
       </div>
     </section>
   );

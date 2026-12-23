@@ -10,5 +10,5 @@ test("telemetry ages locally across stale/offline boundaries without a new packe
 test("unknown depth stays unknown and zero is preserved", () => {
   assert.equal(depthText(null), "Bilinmiyor");
   assert.equal(depthText(0), "0 m");
-  assert.equal(depthText(2.1), "2.1 m");
+  assert.equal(depthText(2.1), "2,1 m");
 });

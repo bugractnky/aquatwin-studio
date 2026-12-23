@@ -1,4 +1,5 @@
-import { trEn, isEnglish } from "./language.js";
+import { trEn, isEnglish, decimal } from "./language.js";
+import { serverFetch } from "./serverMessages.js";
 // Boundary between the versioned API contract and the existing chart/table model.
 const UNITS = { temp: "degC", ph: "1", do: "mg/L", ec: "uS/cm", turb: "NTU" };
 export const QUALITY_LABELS = {
@@ -16,10 +17,74 @@ export function displayMissionName(name) {
     ? "Installation check - synthetic"
     : name;
 }
+// Every page shows Türkiye time (TRT); storage and downloads stay in UTC.
+export const localTime = (value) =>
+  new Date(value).toLocaleString(trEn("tr-TR", "en-GB"), {
+    timeZone: "Europe/Istanbul",
+    dateStyle: "medium",
+    timeStyle: "medium",
+  });
 export function formatReading(value, digits = 1, unit = "") {
   return Number.isFinite(value)
-    ? `${value.toFixed(digits)}${unit ? ` ${unit}` : ""}`
+    ? `${decimal(value, digits)}${unit ? ` ${unit}` : ""}`
     : trEn("Ölçülmedi", "Not measured");
+}
+// Descriptive summary of the valid records only; no estimate is involved.
+export function parameterSummary(records, key) {
+  const values = records
+    .filter((r) => r.quality === "ok" && Number.isFinite(r[key]))
+    .map((r) => r[key]);
+  if (!values.length) return null;
+  return {
+    count: values.length,
+    mean: values.reduce((sum, value) => sum + value, 0) / values.length,
+    min: Math.min(...values),
+    max: Math.max(...values),
+  };
+}
+// Extent of the positioned records of one coordinate reference, and a map rectangle around them.
+export function measuredArea(records, reference) {
+  const points = records.filter(
+    (r) =>
+      r.reference_id === reference &&
+      [r.x, r.z, r.depth].every(Number.isFinite),
+  );
+  if (!points.length) return null;
+  const range = (key) => {
+    const values = points.map((point) => point[key]);
+    return [Math.min(...values), Math.max(...values)];
+  };
+  const x = range("x"),
+    north = range("z");
+  const margin = Math.max(5, 0.2 * Math.max(x[1] - x[0], north[1] - north[0]));
+  return {
+    x,
+    north,
+    depth: range("depth"),
+    map: {
+      xmin: String(Math.floor(x[0] - margin)),
+      xmax: String(Math.ceil(x[1] + margin)),
+      ymin: String(Math.floor(north[0] - margin)),
+      ymax: String(Math.ceil(north[1] + margin)),
+    },
+  };
+}
+// Start point and map area around the positioned records, so the first calculation has data to use.
+export function analysisDefaults(records) {
+  const reference =
+    records.find((r) => r.reference_id && Number.isFinite(r.x))?.reference_id ??
+    "demo-pond-v1";
+  const area = measuredArea(records, reference);
+  const pond = { reference, x: "0", north: "0", depth: "1", xmin: "-40", xmax: "40", ymin: "-24", ymax: "24" };
+  if (!area) return pond;
+  const middle = ([low, high]) => String(Number(((low + high) / 2).toFixed(2)));
+  return {
+    ...pond,
+    x: middle(area.x),
+    north: middle(area.north),
+    depth: String(area.depth[0]),
+    ...(reference === "demo-pond-v1" ? {} : area.map),
+  };
 }
 export function toDisplayRecord(packet) {
   if (
@@ -79,7 +144,7 @@ export async function getAllPages(path, signal) {
     const timeout = setTimeout(() => controller.abort(), 8000);
     let response;
     try {
-      response = await fetch(
+      response = await serverFetch(
         `${path}${path.includes("?") ? "&" : "?"}limit=200&offset=${offset}`,
         {
           signal: AbortSignal.any([signal, controller.signal]),

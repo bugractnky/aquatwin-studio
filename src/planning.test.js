@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { comparePlan, planPayload, rowsFromPlan } from "./planning.js";
+import { comparePlan, depthPreview, planPayload, rowsFromPlan } from "./planning.js";
+import { setLanguage } from "./language.js";
+import { serverMessage } from "./serverMessages.js";
 const row = {
   key: "one",
   id: "S01",
@@ -78,4 +80,25 @@ test("comparison uses target depth, not actual depth, and retains retries and un
   assert.equal(r.targets[1].matches.length, 0);
   assert.equal(r.unplanned.length, 2);
   assert.equal(comparePlan(null, records).unplanned.length, 4);
+});
+test("depth preview shows the same depths that would be saved", () => {
+  assert.deepEqual(depthPreview("1, 1.5, 2"), [1, 1.5, 2]);
+  // A decimal comma is read as two depths; the form has to make that visible.
+  assert.deepEqual(depthPreview("1,5"), [1, 5]);
+  assert.deepEqual(
+    depthPreview("1,5"),
+    planPayload([{ ...row, depths: "1,5" }], "demo").stations[0].target_depths_m,
+  );
+  for (const unfinished of ["", "1,", "bir", "-1"])
+    assert.equal(depthPreview(unfinished), null);
+});
+test("known server explanations are Turkish in the Turkish interface and unknown ones stay intact", () => {
+  assert.equal(serverMessage("Invalid operator password"), "Operatör parolası yanlış.");
+  assert.equal(serverMessage("Something new"), "Something new");
+  setLanguage("en");
+  try {
+    assert.equal(serverMessage("Invalid operator password"), "Invalid operator password");
+  } finally {
+    setLanguage("tr");
+  }
 });
