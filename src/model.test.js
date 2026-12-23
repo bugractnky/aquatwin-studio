@@ -14,6 +14,7 @@ import {
   PARAMS,
   validateSaved,
   csv,
+  filterRecords,
 } from "./model.js";
 test("mission retracts before transit, stays clear of bottom, completes only after retraction", () => {
   let s = initialMission(),
@@ -90,4 +91,16 @@ test("CSV is quoted and preserves quality reasons", () => {
   const s = csv([{ ...INITIAL_RECORDS[0], reason: 'A, "B"' }]);
   assert.ok(s.includes('"A, ""B"""'));
   assert.ok(s.includes('"quality"'));
+});
+test("records without a value sort last in both directions", () => {
+  const rows = [
+    { id: "a", temp: null },
+    { id: "b", temp: 21 },
+    { id: "c", temp: -2 },
+    { id: "d" },
+  ];
+  const order = (direction) =>
+    filterRecords(rows, { sort: "temp", direction }).map((r) => r.id).join("");
+  assert.equal(order("asc"), "cbad");
+  assert.equal(order("desc"), "bcad");
 });

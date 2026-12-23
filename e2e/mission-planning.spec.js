@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { openApi, openPage } from "./pages.js";
 const api = process.env.E2E_API_URL || "http://127.0.0.1:8000";
 const base = process.env.E2E_BASE_URL || "http://127.0.0.1:5176";
 const password = process.env.E2E_OPERATOR_PASSWORD;
@@ -10,10 +11,8 @@ async function openPlanner(page) {
     password,
     "Set E2E_OPERATOR_PASSWORD to match the running API",
   ).toBeTruthy();
-  await page.addInitScript(() =>
-    localStorage.setItem("aquatwin-source", "api"),
-  );
-  await page.goto("/");
+  await openApi(page);
+  await openPage(page, "Görev planı");
   await page.getByLabel("Operatör parolası", { exact: true }).fill(password);
   await page
     .getByRole("button", { name: "Operatör girişi", exact: true })
@@ -32,7 +31,7 @@ async function fillStation(
     name: `İstasyon ${index}`,
     exact: true,
   });
-  await station.getByLabel("X · metre", { exact: true }).fill(x);
+  await station.getByLabel("Doğu · metre", { exact: true }).fill(x);
   await station.getByLabel("Kuzey · metre", { exact: true }).fill(north);
   await station
     .getByLabel("Hedef derinlikler · metre", { exact: true })
@@ -116,16 +115,13 @@ test("operator creates and edits a persistent plan; measurements lock it and rem
   });
   expect(result.status()).toBe(201);
   await page
-    .getByRole("button", { name: "Ölçümleri yenile", exact: true })
-    .click();
-  await panel
-    .getByRole("button", { name: "Planı yenile", exact: true })
+    .getByRole("button", { name: "Yenile", exact: true })
     .click();
   await expect(panel).toContainText(
     "Plan kilitli: ölçüm kaydı veya ayrılmış simülasyon çalışması var",
   );
   await expect(panel).toContainText("Geçerli kayıt var");
-  await expect(panel).toContainText("1.1 m");
+  await expect(panel).toContainText("1,1 m");
   await expect(
     panel.getByRole("button", { name: "Planı düzenle", exact: true }),
   ).toHaveCount(0);

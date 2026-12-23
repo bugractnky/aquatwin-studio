@@ -116,3 +116,23 @@ Tamamlanan geliştirmeler ve test sonuçları sonraki commit'lerde bu bölüme y
 ## 2026-12-13 — Turkish and English interface
 
 The demo and API workspace share a language setting in localStorage under aquatwin-language. Changing it rerenders the current React tree in place, preserving filters, selected missions and research results. Labels and generated fixture titles change at display time. Original measurements, free text, API contracts, UTC values and numeric model inputs remain unchanged. The fallback is Turkish when no supported preference is available. The selector still works for the session when storage is disabled.
+
+## 2026-12-23 — Daha kolay arayüz ve tek tıkla 4D görünüm
+
+- Kullanıcı 4D görünümünün tek tıkla açılmasını ve arayüzün genel olarak daha kullanıcı dostu olmasını istedi. Güncel `origin/main` (7a99f86) üzerinden `feat/friendlier-interface` açıldı. Backend, ölçüm/plan/telemetri sözleşmeleri, veritabanı ve bağımlılıklar değişmedi; hesaplama kuralları aynıdır.
+- Demo ve API alanı aynı çerçeveyi (`src/Shell.jsx`) kullanır: solda menü, telefonda açılır menü, üstte dil/tema. API alanındaki tek uzun sayfa altı sayfaya ayrıldı: Genel bakış, 4D görünüm, Ölçüm kayıtları, Analiz, Cihaz durumu, Görev planı. Seçili görev, veri kaynağı ve son okuma saati bütün sayfalarda üsttedir. Teknik ayar, tablo ve model sınırları silinmedi; açılır bölümlere taşındı.
+- **Yerine geçen karar:** 2026-12-13 kaydındaki "açık aynı-kaynak görev/zaman seçimi" artık boş formla başlamaz. 4D sayfası, seçili görev ve onunla aynı kaynak türünde en son kaydedilen görevlerle (toplam en fazla 24, API sınırı) hazır gelir, kendiliğinden hesaplar ve 3D açılır. Seçilen görev/dönem/ölçüm sayısı ve dışarıda kalan kayıtlar ekranda yazar; seçim değiştirilebilir. Sentetik ve cihaz görevleri birlikte seçilmez. API'nin açık UUID listesi beklentisi değişmedi.
+- 4D tahmin alanı varsayılan olarak ±30 m doğu, ±20 m kuzey, 1–3 m derinliktir; ölçümler bu kutunun dışındaysa kutu ölçümlere göre kurulur. Bu yalnız görüntüleme/sorgu alanıdır; gölet sınırı veya batimetri değildir.
+- Hesap bir anlık görüntüdür. 4D ve Analiz sayfasında hesaptan sonra yeni ölçüm gelirse bu yazılır; sonuç kendiliğinden değişmez. Her dönem ayrı hesaplanır, dönemler arası tahmin yoktur.
+- Ekrandaki sayılar dile uyar (Türkçe virgül, İngilizce nokta). CSV, form alanları ve API değerleri noktalı kalır. Hedef derinlik alanında virgül hâlâ ayırıcıdır: `1,5` 1 m ve 5 m demektir; form okunan derinlikleri ve ondalık için nokta kuralını yanında gösterir.
+- Bilinen sunucu iletileri Türkçe gösterilir (`src/serverMessages.js`), bilinmeyen ileti değiştirilmeden yazılır. Sunucuya ulaşılamayınca tarayıcının "Failed to fetch" metni yerine açıklama çıkar; demo verisine dönülmez.
+- Son açılan API sayfası ve kullanıcının seçtiği görev tarayıcıda hatırlanır (`aquatwin-api-page`, `aquatwin-api-mission`). Görev listesi yüklenirken yapılan seçimin ilk göreve dönebildiği yarış durumu düzeltildi. Sıralamada eksik değerler sona yazılır.
+- Doğrulama (Windows, yerel): 32 frontend birim testi, üretim derlemesi ve ayrı, geçici `aquatwin_test*` veritabanına bağlı 10 Playwright senaryosu geçti. Harici simülatör senaryosu bir kez, makine yoğunken 20 saniyelik süre sınırında kaldı; tek başına üç kez geçti. Backend değişmediği için backend testleri yinelenmedi. Türkçe/İngilizce, açık/koyu tema ve 390–1920 px genişlikler tarayıcıda incelendi. Temsilî kullanıcılarla kullanılabilirlik testi yapılmadı; CI bu değişiklik için henüz çalışmadı.
+
+### 2026-12-23 — İkinci arayüz incelemesi
+
+- Demo sayfaları çalışırken, hata senaryolarında, pencereler açıkken, telefon/tablet genişliğinde ve İngilizce olarak tek tek gezildi; dolu cihaz durumu, plan, kalite ve kalibrasyon formları da incelendi. Backend ve sözleşmeler değişmedi.
+- Demo: hız başlatma düğmesinin yanındadır; hız ve DO eşiği hatırlanır (`aquatwin-demo-speed`, `aquatwin-do-threshold`). Eşiğe `4.5` yazılabilir. "Demoyu bitir" yalnız demo başladıktan sonra görünür. Geçmiş, ölçüm ölçüm gezilir. Derinlik etiketleri istasyonları örtmez.
+- API sayfalarında gösterilen saatler TRT'dir; 4D dönemleri UTC takvim aralıkları olduğu için UTC kalır. Tek "Yenile" düğmesi cihaz ve plan sayfalarını da yeniler. Projenin kendi sentetik notları Türkçe gösterilir; özgün metin kayıtta değişmez.
+- Kalite formunda gerekçe yalnız karar verilen parametrede istenir. "İncelenmedi" bırakılan parametre için sunucunun zorunlu gerekçe alanına "Değerlendirilmedi" yazılır. Kalite ve kalibrasyon kaydı onay iletisi gösterir; plan hatası görünür alana getirilir.
+- Doğrulama: 34 frontend birim testi, üretim derlemesi ve 10 Playwright senaryosu (biri harici simülatör) geçti. Temsilî kullanıcı ve donanım testi yapılmadı; CI çalışmadı.

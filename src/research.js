@@ -1,4 +1,6 @@
 import { trEn, isEnglish } from "./language.js";
+import { serverFetch, serverMessage } from "./serverMessages.js";
+import { measuredArea } from "./api.js";
 // Research requests contain selected data and settings only; never credentials.
 export const RESEARCH_DEFAULTS = {
   parameter: "temp", reference_id: "research-fixture-v1", start: "", end: "",
@@ -6,6 +8,55 @@ export const RESEARCH_DEFAULTS = {
   dmin: "1", dmax: "3", depth_scale: "1", power: "2", radius_m: "35",
   gp_length_m: "15", gp_noise: "0.1", latitude: "", longitude: "",
 };
+
+// The 4D view opens with every mission of the same source: the chosen one first, then the newest.
+export function defaultMissionIds(mission, missions, limit = 24) {
+  const others = missions.filter((item) => item.source === mission.source && item.id !== mission.id);
+  return [mission, ...others].slice(0, limit).map((item) => item.id);
+}
+
+// The calculated box. The default stays while it contains the measured points; otherwise it follows them.
+export function researchBox(records, reference_id) {
+  const { xmin, xmax, ymin, ymax, dmin, dmax } = RESEARCH_DEFAULTS;
+  const box = { xmin, xmax, ymin, ymax, dmin, dmax }, area = measuredArea(records, reference_id);
+  if (!area) return box;
+  const inside = ([low, high], min, max) => low >= Number(min) && high <= Number(max);
+  if (!inside(area.x, xmin, xmax) || !inside(area.north, ymin, ymax)) Object.assign(box, area.map);
+  const [shallow, deep] = area.depth;
+  if (!inside(area.depth, dmin, dmax))
+    Object.assign(box, { dmin: String(shallow), dmax: String(deep > shallow ? deep : shallow + 1) });
+  return box;
+}
+
+// The period containing the given time, otherwise the latest period with observations.
+export function frameAt(frames, time) {
+  const at = time ? new Date(time).getTime() : NaN;
+  const index = frames.findIndex((frame) => new Date(frame.start).getTime() <= at && at < new Date(frame.end).getTime());
+  return index >= 0 ? index : Math.max(0, frames.length - 1);
+}
+
+// Readable UTC calendar name of a period, for example "Temmuz 2026" or "2026 3. çeyrek".
+export function periodLabel(frame, period, short = false) {
+  const start = new Date(frame.calendar_start || frame.start);
+  const format = (date, options) => date.toLocaleDateString(trEn("tr-TR", "en-GB"), { timeZone: "UTC", ...options });
+  const day = { day: "numeric", month: "short", year: "numeric" };
+  const year = start.getUTCFullYear(), quarter = Math.floor(start.getUTCMonth() / 3) + 1;
+  switch (period) {
+    case "year": return String(year);
+    case "season": return isEnglish() ? `Q${quarter} ${year}` : `${year} ${quarter}. çeyrek`;
+    case "month": return format(start, { month: short ? "short" : "long", year: "numeric" });
+    case "week": {
+      const last = new Date(new Date(frame.calendar_end || frame.end).getTime() - 86400000);
+      return short ? format(start, day) : `${format(start, day)} – ${format(last, day)}`;
+    }
+    default: return format(start, day);
+  }
+}
+
+// A pond is far wider than it is deep. The scene labels this factor wherever it is applied.
+export function depthExaggeration(horizontal, vertical) {
+  return [50, 20, 10, 5, 2].find((factor) => vertical > 0 && vertical * factor <= horizontal * 0.4) ?? 1;
+}
 
 function numeric(value, name) {
   if (String(value).trim() === "" || !Number.isFinite(Number(value)))
@@ -99,14 +150,20 @@ export async function researchRequest(path, body, signal) {
   const timeout = new AbortController();
   const timer = setTimeout(() => timeout.abort(), 30000);
   try {
-    const response = await fetch(`/api/v1${path}`, {
+    const response = await serverFetch(`/api/v1${path}`, {
       method: "POST", credentials: "same-origin",
       headers: { Accept: "application/json", "Content-Type": "application/json" },
       body: JSON.stringify(body), signal: signal ? AbortSignal.any([signal, timeout.signal]) : timeout.signal,
     });
-    const data = await response.json();
-    if (!response.ok) throw new Error((isEnglish() ? `${response.status}: ${typeof data.detail === "string" ? data.detail : "Check the analysis fields and data limits."}` : `${response.status}: ${typeof data.detail === "string" ? data.detail : "Analiz alanlarını ve veri sınırlarını kontrol edin."}`));
-    return data;
+    const data = await response.json().catch(() => null);
+    if (response.ok && data) return data;
+    throw new Error(`${response.status}: ${
+      typeof data?.detail === "string"
+        ? serverMessage(data.detail)
+        : response.ok || response.status >= 500
+          ? trEn("Sunucu yanıtı okunamadı.", "The server response could not be read.")
+          : trEn("Analiz alanlarını ve veri sınırlarını kontrol edin.", "Check the analysis fields and data limits.")
+    }`);
   } catch (error) {
     if (timeout.signal.aborted && !signal?.aborted) throw new Error(trEn("Araştırma isteği zaman aşımına uğradı. Daha dar zaman aralığı seçin.", "The research request timed out. Select a narrower time range."));
     throw error;

@@ -71,7 +71,7 @@ Demo, **beş istasyonda 1, 2 ve 3 metre** hedeflerini kullanır. Sığ istasyond
 | **Mekânsal modelleme** | Gerçek IDW hesabı, görev içi leave-one-out RMSE, örnekleme uzaklığı ve önceki göreve göre tahmin farkı. |
 | **Ölçüm kayıtları** | İstasyon/derinlik/kalite filtreleri, sütun sıralama, tek kayıt ayrıntısı ve filtrelenmiş CSV. |
 | **Kalite incelemesi** | Ham DO penceresi, 30 sentetik örnek, standart sapma, kalite nedeni ve kalibrasyon metaverisi. |
-| **Görev geçmişi** | İki tamamlanmış sentetik görev ve kayıtların zaman sırasıyla açıldığı replay. |
+| **Görev geçmişi** | İki tamamlanmış sentetik görev ve ölçümlerin alındıkları sırayla tek tek veya otomatik gösterimi. |
 | **Hata senaryoları** | Bağlantı kesilmesi, vinç hatası, kararsız ölçüm ve kullanıcı kontrollü toparlanma. |
 | **Kullanılabilirlik** | Açık/koyu tema, mobil düzen, klavye ile kamera kontrolü, görünür odak ve hareket azaltma. |
 
@@ -87,6 +87,8 @@ Her bağlantı gerçek arayüzün tam uzunluktaki ekran görüntüsünü açar.
 | :---: | :---: | :---: | :---: | :---: |
 | [Görüntüle](docs/images/live-mission.jpg) | [Görüntüle](docs/images/analysis.jpg) | [Görüntüle](docs/images/measurements.jpg) | [Görüntüle](docs/images/history.jpg) | [Görüntüle](docs/images/settings.jpg) |
 
+Bunlar demo ekranlarıdır. Kayıtlı verilerin 4D sayfası (12 aylık sentetik örnek): [Görüntüle](docs/images/4d-view.jpg)
+
 <details>
 <summary><strong>3D analiz ekranını tam uzunlukta görüntüle</strong></summary>
 <br>
@@ -97,9 +99,9 @@ Her bağlantı gerçek arayüzün tam uzunluktaki ekran görüntüsünü açar.
 
 [Simülatör ve kalıcı kuyruk](docs/SIMULATOR.md) → [kalite/kalibrasyon incelemesi](docs/QUALITY.md) → [API IDW, profil ve görev karşılaştırması](docs/API_ANALYSIS.md). [Ekip kurulumu ve CI](docs/TEAM_SETUP.md), [gerçek doğrulama kaydı](docs/VALIDATION_PRE_HARDWARE.md). Gerçek sensör eşikleri, harita/batimetri ve fiziksel kontrol donanım/saha verisi bekler.
 
-API alanındaki **Araştırma ve 4D analiz** bölümü, açıkça seçilen aynı kaynak türündeki kalıcı verilerden IDW–Gaussian Process karşılaştırması, model standart sapması, istasyon dışarıda bırakmalı doğrulama, örnekleme adayları ve gözlenen UTC dönemlerinden 2D/3D tarihsel inceleme sağlar. İstatistiksel aralıklar model varsayımlarına koşulludur; saha güveni olarak sunulmaz. [Araştırma sözleşmesi](docs/RESEARCH_API.md) · [Yeni doğrulama kaydı ve kalan işler](docs/VALIDATION_RESEARCH.md).
+Menüdeki **4D görünüm** sayfası tek tıkla açılır: seçili görevle aynı kaynak türündeki görevler (en fazla 24) hazır seçilir, hesap yapılır ve dönemler 3D alanda oynatılabilir. Seçim ve model ayarları sayfadaki **Görevler ve model ayarları** bölümünden değiştirilir. Sayfa kalıcı verilerden IDW–Gaussian Process karşılaştırması, model standart sapması, istasyon dışarıda bırakmalı doğrulama, örnekleme adayları ve gözlenen UTC dönemlerinden 2D/3D tarihsel inceleme sağlar. İstatistiksel aralıklar model varsayımlarına koşulludur; saha güveni olarak sunulmaz. [Araştırma sözleşmesi](docs/RESEARCH_API.md) · [Yeni doğrulama kaydı ve kalan işler](docs/VALIDATION_RESEARCH.md).
 
-Donanım olmadan örnek veri için `backend/send_research_fixture.py` açıkça sentetik, sabit UUID'li aylık görevler üretir. Bu veriler gerçek METU-NCC koordinatlarını, sensör kalibrasyonunu veya bir yıllık saha ölçümünü temsil etmez. Backend ile aynı ingest token yalnız gönderici ortamında yüklüyken `python backend/send_research_fixture.py --months 12` çalıştırın; API alanında sentetik görevleri seçin. Yerel PostgreSQL yedeği `python scripts/backup.py` ile oluşturulabilir; sırlar veya yedek arşivleri repoya eklenmez.
+Donanım olmadan örnek veri için `backend/send_research_fixture.py` açıkça sentetik, sabit UUID'li aylık görevler üretir. Bu veriler gerçek METU-NCC koordinatlarını, sensör kalibrasyonunu veya bir yıllık saha ölçümünü temsil etmez. Backend ile aynı ingest token yalnız gönderici ortamında yüklüyken `python backend/send_research_fixture.py --months 12` çalıştırın; ardından menüden **4D görünüm** sayfasını açın. Yerel PostgreSQL yedeği `python scripts/backup.py` ile oluşturulabilir; sırlar veya yedek arşivleri repoya eklenmez.
 
 ## Hızlı başlangıç
 
@@ -118,7 +120,7 @@ npm run dev
 
 Vite'ın terminalde gösterdiği yerel adresi açın. Varsayılan adres `http://127.0.0.1:5173` olur; port doluysa Vite başka bir port seçebilir.
 
-**Demo modu** için API anahtarı, veritabanı veya `.env` gerekmez. **API çalışma alanı** için [backend kurulumunu](backend/README.md) tamamlayın. Arayüzdeki **API çalışma alanı** düğmesi kalıcı görev ve ölçümleri açar; API kapalıyken demo verisine dönmez.
+**Demo modu** için API anahtarı, veritabanı veya `.env` gerekmez. **API çalışma alanı** için [backend kurulumunu](backend/README.md) tamamlayın. Arayüzdeki **API çalışma alanı** düğmesi kalıcı görev ve ölçümleri açar; demo menüsündeki **4D görünüm** aynı alanın 4D sayfasına götürür. API kapalıyken demo verisine dönülmez.
 
 Kararlar ve yapılan geliştirmeler: [DEVELOPMENT_DECISIONS.md](DEVELOPMENT_DECISIONS.md). Ölçüm sözleşmesi: [docs/MEASUREMENT_CONTRACT.md](docs/MEASUREMENT_CONTRACT.md).
 
@@ -141,11 +143,11 @@ Kararlar ve yapılan geliştirmeler: [DEVELOPMENT_DECISIONS.md](DEVELOPMENT_DECI
 
 ## Telemetri ve görev olayları
 
-API çalışma alanında cihaz bazında son telemetri raporu, hedef/gerçek derinlik, vinç aşaması, rapor yaşı ve son 20 görev olayı izlenebilir. API kesilince son veri korunur; eksik alanlar bilinmiyor kalır. Geç gelen paketler son durumu geriye götürmez. Donanım olmadan denemek için `backend/send_telemetry.py` tek seferlik sentetik fixture gönderir. [Sözleşme](docs/TELEMETRY_CONTRACT.md) · [Doğrulama](docs/VALIDATION_TELEMETRY.md). Gerçek cihaz veya motor kontrolü eklenmedi.
+API çalışma alanının **Cihaz durumu** sayfasında cihaz bazında son telemetri raporu, hedef/gerçek derinlik, vinç aşaması, rapor yaşı ve son 20 görev olayı izlenebilir. API kesilince son veri korunur; eksik alanlar bilinmiyor kalır. Geç gelen paketler son durumu geriye götürmez. Donanım olmadan denemek için `backend/send_telemetry.py` tek seferlik sentetik fixture gönderir. [Sözleşme](docs/TELEMETRY_CONTRACT.md) · [Doğrulama](docs/VALIDATION_TELEMETRY.md). Gerçek cihaz veya motor kontrolü eklenmedi.
 
 ## Kalıcı görev planlama
 
-API çalışma alanında ayrı operatör oturumuyla görev, sıralı istasyonlar, konumlar ve hedef derinlikler oluşturulabilir. Planlar PostgreSQL'de saklanır, ilk ölçüme kadar sürüm kontrollü düzenlenebilir; ölçümden sonra geçmişi korumak için kilitlenir. Plan/ölçüm tablosu hedef ile ölçülen derinliği ayrı gösterir. Plan kaydetmek fiziksel hareket başlatmaz.
+API çalışma alanının **Görev planı** sayfasında ayrı operatör oturumuyla görev, sıralı istasyonlar, konumlar ve hedef derinlikler oluşturulabilir. Planlar PostgreSQL'de saklanır, ilk ölçüme kadar sürüm kontrollü düzenlenebilir; ölçümden sonra geçmişi korumak için kilitlenir. Plan/ölçüm tablosu hedef ile ölçülen derinliği ayrı gösterir. Plan kaydetmek fiziksel hareket başlatmaz.
 
 Operatör girişi için backend'de `AQUATWIN_OPERATOR_PASSWORD` gerekir; cihaz token'ı tarayıcıya konulmaz. Kurulum ve API: [Görev planlama rehberi](docs/MISSION_PLANNING.md). [Yeni doğrulama kaydı](docs/VALIDATION_MISSION_PLANNING.md).
 
@@ -160,19 +162,27 @@ Operatör girişi için backend'de `AQUATWIN_OPERATOR_PASSWORD` gerekir; cihaz t
 | Bulanıklık | `turb` | NTU |
 | Örnekleme derinliği | `depth` | m |
 
-Her kayıt ayrıca görev/istasyon kimliğini, zamanı, yerel konumu, örnek sayısını, kalite durumunu ve sensör metaverisini taşır. Arayüz saatleri **Türkiye saatiyle**, CSV zamanları **ISO UTC** biçiminde gösterilir.
+Her kayıt ayrıca görev/istasyon kimliğini, zamanı, yerel konumu, örnek sayısını, kalite durumunu ve sensör metaverisini taşır. Arayüz saatleri **Türkiye saatiyle**, CSV zamanları **ISO UTC** biçiminde gösterilir. Ondalık ayırıcı ekranda dile uyar (Türkçe virgül, İngilizce nokta); form alanlarında ve CSV'de nokta kullanılır.
 
 ## Mimari
 
 ```text
 src/
 ├── SourceApp.jsx           Demo/API çalışma alanı seçimi
-├── ApiWorkspace.jsx        Kalıcı görev ve ölçüm görünümü
+├── Shell.jsx               İki alanın ortak menüsü, üst çubuğu ve telefon menüsü
+├── ApiWorkspace.jsx        Kalıcı veriler: sayfalar, görev seçimi, bağlantı durumu
+├── MissionOverview.jsx     Genel bakış sayfası
+├── ResearchPanel.jsx       4D görünüm sayfası (sahne: ResearchTwin.jsx)
+├── AnalysisPanel.jsx       Tek görev haritası, derinlik profili ve karşılaştırma
+├── TelemetryPanel.jsx      Cihaz durumu ve görev olayları
+├── MeasurementDetail.jsx   Ölçüm kaydı ayrıntısı ve kalite incelemesi
 ├── OperatorAccess.jsx      Ayrı operatör oturumu
 ├── PlanEditor.jsx          Görev/istasyon/derinlik planı formu
 ├── MissionPlan.jsx         Plan ve ölçüm karşılaştırması
 ├── planning.js             Plan doğrulama ve API işlemleri
 ├── api.js                  API sözleşmesi ve görüntüleme adaptörü
+├── serverMessages.js       Sunucu iletilerinin Türkçesi ve bağlantı hatası
+├── language.js             Türkçe/İngilizce metin ve sayı biçimi
 ├── App.jsx                 Çalışma alanları ve ortak arayüz durumu
 ├── Twin.jsx                Three.js sahnesi, bot/pod ve mekânsal katmanlar
 ├── components.jsx          Profil, kayıt tablosu ve ayrıntı pencereleri
@@ -199,16 +209,16 @@ Araştırma dayanakları ve tasarım kararları: **[RESEARCH.md](RESEARCH.md)**.
 | **IDW** | Geçerli ölçümlerden gerçekten hesaplanır; ters mesafe kuvveti 2'dir. |
 | **Derinlik ağırlığı** | Mesafede 8× kullanılır. Saha verisiyle ayarlanması gereken demo tercihidir. |
 | **RMSE** | Sentetik görev içi nokta bırakma değerlendirmesidir; gerçek saha başarımı kanıtı değildir. |
-| **Örnekleme uzaklığı** | En yakın örneğe ölçekli uzaklıktır; istatistiksel belirsizlik veya güven aralığı değildir. |
+| **En yakın ölçüme uzaklık** | En yakın örneğe ölçekli uzaklıktır; istatistiksel belirsizlik veya güven aralığı değildir. |
 | **Örnekleme adayları** | Seyrek örneklenen bölgeleri işaretler; rota, enerji veya engel optimizasyonu yapmaz. |
-| **Geçmiş replay** | Kayıtları sırasıyla açar; gerçek tarihsel bot rotasını yeniden oynatmaz. |
+| **Görev geçmişi oynatma** | Kayıtları sırasıyla açar; gerçek tarihsel bot rotasını yeniden oynatmaz. |
 | **DO dikkat eşiği** | Kullanıcı tarafından değiştirilen bir demo eşiğidir; çevresel tanı veya mevzuat limiti değildir. |
 
 Gerçek batimetri, doğrulanmış GNSS dönüşümü, fiziksel sensör kalibrasyonu, kablo uzunluğu ölçümü, MQTT ve GP/kriging yoktur. Kalibrasyon kayıt/inceleme altyapısı vardır. API ve PostgreSQL bağlantısı uygulanmıştır. API alanı yalnız bilinen `demo-pond-v1` yerel koordinatlarını şematik sahneye koyar; coğrafi koordinatlı kayıtlar tabloda korunur. API alanında telemetri/olay paneli ve ayrı yerel koordinat IDW analizi vardır; bot hareketi yoktur. Demo IDW özellikleri ayrı demo modunda korunur.
 
 ## Doğrulama
 
-Frontend birim test paketi **21 kontrol** içerir; demo/model kontrolleri yanında eksik parametre, koordinat referansı, API birimleri, görev ayrımı ve araştırma zaman/ızgara sınırları doğrulanır:
+Frontend birim test paketi **34 kontrol** içerir; demo/model kontrolleri yanında eksik parametre, koordinat referansı, API birimleri, görev ayrımı ve araştırma zaman/ızgara sınırları doğrulanır:
 
 - Açık ve koyu temada temel semantik metin renklerinin karşıtlığı.
 - Dip mesafesi, toplama öncesi hareket engeli ve doğru görev bitişi.
@@ -222,9 +232,9 @@ Bu kontroller tam WCAG uygunluğu, saha güvenliği veya gerçek kullanıcı ba�
 
 ### Backend ve uçtan uca kontroller
 
-[API çalışma alanı ekranı](docs/images/api-workspace.png) · [Doğrulama kaydı](docs/VALIDATION_MEASUREMENT_API.md)
+[4D görünüm ekranı](docs/images/4d-view.jpg) · [Doğrulama kaydı](docs/VALIDATION_MEASUREMENT_API.md)
 
-PostgreSQL/backend paketi 81 test ve gerçek API/veritabanına bağlanan 8 Playwright tarayıcı senaryosu içerir. Kurulum ve ayrı test veritabanı ayrıntıları [backend/README.md](backend/README.md) içinde. E2E testleri yalnız sentetik görev oluşturur; fiziksel cihaza komut göndermez. Güncel yerel araştırma doğrulaması [VALIDATION_RESEARCH.md](docs/VALIDATION_RESEARCH.md) içinde kaydedilir.
+PostgreSQL/backend paketi 81 test ve gerçek API/veritabanına bağlanan 10 Playwright tarayıcı senaryosu içerir. Kurulum ve ayrı test veritabanı ayrıntıları [backend/README.md](backend/README.md) içinde. E2E testleri yalnız sentetik görev oluşturur; fiziksel cihaza komut göndermez. Güncel yerel araştırma doğrulaması [VALIDATION_RESEARCH.md](docs/VALIDATION_RESEARCH.md) içinde kaydedilir.
 
 ```bash
 # API ve Vite (5176) açıkken, token API ile aynı olmalı:

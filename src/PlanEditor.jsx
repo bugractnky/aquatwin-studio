@@ -1,7 +1,8 @@
-import { trEn, isEnglish } from "./language.js";
-import React, { useState } from "react";
+import { trEn, isEnglish, decimal } from "./language.js";
+import React, { useEffect, useRef, useState } from "react";
 import { Dialog } from "./components.jsx";
-import { planPayload, planningRequest, rowsFromPlan } from "./planning.js";
+import OperatorAccess from "./OperatorAccess.jsx";
+import { depthPreview, planPayload, planningRequest, rowsFromPlan } from "./planning.js";
 import { displayMissionName } from "./api.js";
 
 function stationRow(index) {
@@ -15,14 +16,32 @@ function stationRow(index) {
   };
 }
 
+function DepthPreview({ text }) {
+  const depths = depthPreview(text);
+  return (
+    <div className="depth-preview">
+      {depths && (
+        <strong>
+          {depths.length} {trEn("ölçüm", depths.length === 1 ? "measurement" : "measurements")}:{" "}
+          {depths.map((d) => `${decimal(d)} m`).join(" · ")}
+        </strong>
+      )}
+      <small className={depths || !text ? "" : "warning-text"}>
+        {trEn("Derinlikleri virgülle ayırın. Ondalık için nokta kullanın: bir buçuk metre için 1.5 yazın.", "Separate depths with commas. Use a point for decimals, such as 1.5.")}
+      </small>
+    </div>
+  );
+}
+
 export default function PlanEditor({
   mission,
   currentPlan,
-  csrf,
+  operator,
   onSaved,
   onClose,
 }) {
   const editing = Boolean(mission);
+  const { csrf_token: csrf, authenticated } = operator.session;
   const [id] = useState(() => crypto.randomUUID());
   const [name, setName] = useState(mission?.name || "");
   const [source, setSource] = useState(mission?.source || "simulated");
@@ -43,6 +62,11 @@ export default function PlanEditor({
   );
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const problem = useRef(null);
+  // The form is longer than the window; bring the explanation into view.
+  useEffect(() => {
+    if (error) problem.current.scrollIntoView({ block: "nearest" });
+  }, [error]);
   function update(key, field, value) {
     setRows((old) =>
       old.map((r) => (r.key === key ? { ...r, [field]: value } : r)),
@@ -80,7 +104,16 @@ export default function PlanEditor({
           });
       onSaved(editing ? mission : result.mission);
     } catch (e) {
-      setError(e.message || trEn("Plan kaydedilemedi. Tekrar deneyebilirsiniz.", "The plan could not be saved. You can try again."));
+      if (e.status === 401) operator.refresh();
+      setError(
+        `${e.message || trEn("Plan kaydedilemedi. Tekrar deneyebilirsiniz.", "The plan could not be saved. You can try again.")} ${
+          e.status === 409
+            ? trEn("Yazdıklarınız burada duruyor. Güncel planı görmek için pencereyi kapatıp yeniden açın.", "Your entries are still here. Close and reopen this dialog to see the current plan.")
+            : e.status
+              ? trEn("Yazdıklarınız burada duruyor.", "Your entries are still here.")
+              : ""
+        }`,
+      );
     } finally {
       setBusy(false);
     }
@@ -93,6 +126,7 @@ export default function PlanEditor({
       }}
       className="plan-dialog"
     >
+      {!authenticated && !operator.session.loading && <OperatorAccess operator={operator} />}
       <form onSubmit={save}>
         <p>
           {trEn("Bu işlem ölçüm planını kaydeder; botu veya vinci hareket ettirmez. Derinliklerin sahada uygunluğu ayrıca doğrulanmalıdır.", "This saves the measurement plan; it does not move the boat or winch. Suitable field depths must be verified separately.")}
@@ -170,7 +204,7 @@ export default function PlanEditor({
                   />
                 </label>
                 <label>
-                  {mode !== "geo" ? trEn("X · metre", "X · metres") : trEn("Enlem · derece", "Latitude · degrees")}
+                  {mode !== "geo" ? trEn("Doğu · metre", "East · metres") : trEn("Enlem · derece", "Latitude · degrees")}
                   <input
                     required
                     type="number"
@@ -198,6 +232,7 @@ export default function PlanEditor({
                     onChange={(e) => update(row.key, "depths", e.target.value)}
                   />
                 </label>
+                <DepthPreview text={row.depths} />
               </div>
               <button
                 type="button"
@@ -221,8 +256,13 @@ export default function PlanEditor({
           >
             {trEn("İstasyon ekle", "Add station")}
           </button>
+          {error && (
+            <div ref={problem} role="alert" className="notice warning">
+              {error}
+            </div>
+          )}
           <div className="plan-actions">
-            <button type="submit" className="btn">
+            <button type="submit" className="btn primary">
               {busy ? trEn("Kaydediliyor…", "Saving…") : trEn("Planı kaydet", "Save plan")}
             </button>
             <button type="button" className="btn subtle" onClick={onClose}>
@@ -230,11 +270,6 @@ export default function PlanEditor({
             </button>
           </div>
         </fieldset>
-        {error && (
-          <div role="alert" className="notice warning">
-            {error} {trEn("Plan korunur; 409 durumunda pencereyi kapatıp güncel planı yeniden yükleyin.", "The plan is retained; after a 409 conflict, close this dialog and reload the current plan.")}
-          </div>
-        )}
       </form>
     </Dialog>
   );

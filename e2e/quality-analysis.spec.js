@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { openApi, openPage } from "./pages.js";
 const api = process.env.E2E_API_URL || "http://127.0.0.1:8000";
 const token = process.env.AQUATWIN_INGEST_TOKEN;
 const headers = { Authorization: `Bearer ${token}` };
@@ -65,10 +66,8 @@ test("operator records calibration and quality; API IDW remains mission scoped a
       if (n === 0) packets.push(p);
     }
   }
-  await page.addInitScript(() =>
-    localStorage.setItem("aquatwin-source", "api"),
-  );
-  await page.goto("/");
+  await openApi(page);
+  await openPage(page, "Görev planı");
   await page
     .getByLabel("Operatör parolası", { exact: true })
     .fill(process.env.E2E_OPERATOR_PASSWORD);
@@ -79,6 +78,7 @@ test("operator records calibration and quality; API IDW remains mission scoped a
   await page
     .getByRole("combobox", { name: "Görev", exact: true })
     .selectOption(missions[0].id);
+  await openPage(page, "Ölçüm kayıtları");
   await page
     .getByRole("button", { name: new RegExp(`${packets[0].id} kaydını aç`) })
     .click();
@@ -135,16 +135,19 @@ test("operator records calibration and quality; API IDW remains mission scoped a
   await expect(review).toContainText("Değerlendirme sürümü 1");
   await page.getByRole("button", { name: "Pencereyi kapat" }).click();
   const analysis = page.getByRole("region", { name: "API ölçüm analizi" });
-  await analysis.getByLabel("Sorgu X (m)", { exact: true }).fill("5");
+  await openPage(page, "Analiz");
+  // The first estimate is there without pressing anything.
+  await expect(analysis).toContainText("3 gözlem · idw-local-v1");
+  await analysis.getByLabel("Doğu · X (m)", { exact: true }).fill("5");
   await analysis
     .getByRole("combobox", { name: "Karşılaştırılacak görev", exact: true })
     .selectOption(missions[1].id);
   await analysis
-    .getByRole("button", { name: "API analizini hesapla", exact: true })
+    .getByRole("button", { name: "Hesapla", exact: true })
     .click();
-  await expect(analysis).toContainText("3 gözlem · idw-local-v1");
+  await expect(analysis).toContainText("doğu 5 m, kuzey 0 m, derinlik 1 m");
   await expect(analysis).toContainText("interpolated");
-  await expect(analysis).toContainText("1.000");
+  await expect(analysis).toContainText("fark (seçili − karşılaştırma): 1 °C");
   await expect(
     analysis.getByRole("img", {
       name: "IDW tahmin ızgarası ve seçilen derinlikteki ölçüm noktaları",
@@ -165,9 +168,7 @@ test("operator records calibration and quality; API IDW remains mission scoped a
     fullPage: true,
   });
   await page.reload();
-  await page
-    .getByRole("combobox", { name: "Görev", exact: true })
-    .selectOption(missions[0].id);
+  await openPage(page, "Ölçüm kayıtları");
   await page
     .getByRole("button", { name: new RegExp(`${packets[0].id} kaydını aç`) })
     .click();

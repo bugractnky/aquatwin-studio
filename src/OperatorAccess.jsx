@@ -1,5 +1,6 @@
 import { trEn } from "./language.js";
 import React, { useEffect, useState } from "react";
+import { LogIn, ShieldCheck } from "lucide-react";
 import { planningRequest } from "./planning.js";
 
 export function useOperator() {
@@ -10,6 +11,7 @@ export function useOperator() {
     loading: true,
     error: "",
   });
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     planningRequest("/operator/session", { signal: controller.signal })
@@ -25,12 +27,12 @@ export function useOperator() {
           });
       });
     return () => controller.abort();
-  }, []);
-  return { session, setSession };
+  }, [attempt]);
+  return { session, setSession, refresh: () => setAttempt((n) => n + 1) };
 }
 
 export default function OperatorAccess({ operator }) {
-  const { session, setSession } = operator;
+  const { session, setSession, refresh } = operator;
   const [password, setPassword] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -70,17 +72,24 @@ export default function OperatorAccess({ operator }) {
   }
   return (
     <section className="panel operator-access" aria-label={trEn("Operatör oturumu", "Operator session")}>
-      <h2>{trEn("Görev planlama", "Mission planning")}</h2>
       {session.loading ? (
         <p role="status">{trEn("Operatör erişimi kontrol ediliyor…", "Checking operator access…")}</p>
       ) : session.error ? (
-        <p role="alert">{session.error}</p>
+        <div className="plan-actions" role="alert">
+          <p>
+            {trEn("Operatör girişi kontrol edilemedi.", "Operator access could not be checked.")} {session.error}
+          </p>
+          <button className="btn" onClick={refresh}>
+            {trEn("Yeniden dene", "Try again")}
+          </button>
+        </div>
       ) : !session.enabled ? (
         <p>
-          {trEn("Bu sunucuda görev planlama girişi etkin değil. Sunucu yöneticisinin operatör erişimini ayarlaması gerekiyor. Ölçümleri okumaya devam edebilirsiniz.", "Mission-planning access is not enabled on this server. The server administrator must configure operator access. You can continue reading measurements.")}
+          {trEn("Bu sunucuda operatör girişi ayarlanmamış; planları görebilir ama değiştiremezsiniz. Girişi sunucu yöneticisi açabilir.", "Operator access is not configured on this server; you can view plans but not change them. The server administrator can enable it.")}
         </p>
       ) : session.authenticated ? (
         <div className="plan-actions">
+          <ShieldCheck size={20} />
           <p role="status">{trEn("Operatör oturumu açık", "Operator signed in")}</p>
           <button className="btn" onClick={logout} disabled={busy}>
             {trEn("Oturumu kapat", "Sign out")}
@@ -88,6 +97,10 @@ export default function OperatorAccess({ operator }) {
         </div>
       ) : (
         <form className="plan-actions" onSubmit={submit}>
+          <p>
+            <strong>{trEn("Plan oluşturmak veya değiştirmek için giriş yapın", "Sign in to create or change plans")}</strong>
+            {trEn("Planları ve ölçümleri görmek için giriş gerekmez.", "Viewing plans and measurements needs no sign-in.")}
+          </p>
           <label>
             {trEn("Operatör parolası", "Operator password")}
             <input
@@ -99,12 +112,10 @@ export default function OperatorAccess({ operator }) {
               onChange={(e) => setPassword(e.target.value)}
             />
           </label>
-          <button className="btn" disabled={busy}>
+          <button className="btn primary" disabled={busy}>
+            <LogIn size={17} />
             {busy ? trEn("Giriş yapılıyor…", "Signing in…") : trEn("Operatör girişi", "Operator sign in")}
           </button>
-          <p>
-            {trEn("Plan oluşturmak ve düzenlemek için giriş yapın. Cihaz token’ı kullanılmaz.", "Sign in to create and edit plans. The device token is not used.")}
-          </p>
         </form>
       )}
       {error && (

@@ -1,4 +1,5 @@
 import { trEn, isEnglish } from "./language.js";
+import { serverFetch, serverMessage } from "./serverMessages.js";
 // Planned targets remain distinct from measurements and physical completion.
 export function comparePlan(plan, records) {
   if (!plan) return { targets: [], unplanned: records };
@@ -26,6 +27,13 @@ export function comparePlan(plan, records) {
   );
   const ids = new Set(targets.flatMap((t) => t.matches.map((r) => r.id)));
   return { targets, unplanned: records.filter((r) => !ids.has(r.id)) };
+}
+
+// Depths exactly as planPayload will read them, or null while the text is incomplete.
+export function depthPreview(text) {
+  const depths = text.split(",").map((value) => value.trim());
+  const values = depths.map(Number);
+  return depths.every(Boolean) && values.every((value) => Number.isFinite(value) && value >= 0) ? values : null;
 }
 
 export function planPayload(
@@ -108,7 +116,7 @@ export async function planningRequest(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
   try {
-    const response = await fetch(`/api/v1${path}`, {
+    const response = await serverFetch(`/api/v1${path}`, {
       method,
       credentials: "same-origin",
       signal: signal
@@ -130,7 +138,7 @@ export async function planningRequest(
     if (!response.ok) {
       const explanation =
         typeof data.detail === "string"
-          ? data.detail
+          ? serverMessage(data.detail)
           : trEn("Gönderilen alanları, birimleri ve değerleri kontrol edin.", "Check the submitted fields, units and values.");
       const error = new Error(`${response.status}: ${explanation}`);
       error.status = response.status;

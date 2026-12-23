@@ -10,14 +10,14 @@ API çalışma alanında operatör yeni görev, sıralı istasyonlar, konumlar v
 
 Varsayılan izinli frontend Origin adresleri localhost/127.0.0.1 için 5173 ve 5176 portlarıdır. Farklı port kullanıyorsanız `AQUATWIN_OPERATOR_ORIGINS` içine tam adresi ekleyin. Kimlik doğrulama origin'i Vite adresidir, API proxy hedefi değildir.
 
-API alanındaki **Operatör girişi** ile oturum açın. Parola yalnız giriş isteğinde kullanılır, frontend depolamasına yazılmaz. Oturum HttpOnly, SameSite=Strict çerezle taşınır; sunucuda token hash'i ve 8 saatlik bitiş tarihi tutulur. Yazma işlemleri ayrıca izinli Origin ve CSRF başlığı ister. Giriş cihaz ingest yetkisi vermez. `AQUATWIN_SECURE_COOKIES=true` yalnız HTTPS ortamında kullanılmalıdır; mevcut kurulum localhost geliştirmesidir. Çok kullanıcılı kimlik/rol yönetimi ve internet yayını bu aşamada yoktur.
+API çalışma alanının **Görev planı** sayfasındaki **Operatör girişi** ile oturum açın. Parola yalnız giriş isteğinde kullanılır, frontend depolamasına yazılmaz. Oturum HttpOnly, SameSite=Strict çerezle taşınır; sunucuda token hash'i ve 8 saatlik bitiş tarihi tutulur. Yazma işlemleri ayrıca izinli Origin ve CSRF başlığı ister. Giriş cihaz ingest yetkisi vermez. `AQUATWIN_SECURE_COOKIES=true` yalnız HTTPS ortamında kullanılmalıdır; mevcut kurulum localhost geliştirmesidir. Çok kullanıcılı kimlik/rol yönetimi ve internet yayını bu aşamada yoktur.
 
 ## Kullanım
 
-1. API çalışma alanında operatör girişi yapın, **Yeni görev oluştur** düğmesini açın.
+1. API çalışma alanında **Görev planı** sayfasını açın, operatör girişi yapın ve **Yeni görev oluştur** düğmesine basın.
 2. Görev adı ve veri kaynağını seçin.
 3. Konum biçimini seçin: şematik yerel metre (`demo-pond-v1`), açık referanslı yerel metre veya enlem/boylam (WGS84).
-4. Her istasyonda benzersiz kimlik, ad, konum ve virgülle ayrılmış hedef derinlikleri girin. Liste sırası istasyon sırasıdır; derinlikler de verilen sırada korunur. 0 m yüzey hedefi geçerlidir. En fazla 3 ondalık basamak kullanılır.
+4. Her istasyonda benzersiz kimlik, ad, konum ve virgülle ayrılmış hedef derinlikleri girin. Ondalık için nokta kullanın (`1, 1.5, 3`); alanın yanında okunan derinlikler gösterilir. Liste sırası istasyon sırasıdır; derinlikler de verilen sırada korunur. 0 m yüzey hedefi geçerlidir. En fazla 3 ondalık basamak kullanılır.
 5. Planı kaydedin. Yeni görev otomatik seçilir; yeniden açıldığında veritabanından okunur.
 6. İlk ölçüm veya simülasyon rezervasyonu gelene kadar **Planı düzenle** ile yeni revision kaydedilebilir. Eşzamanlı değişiklik 409 ile reddedilir; eski form güncel planı sessizce ezmez.
 7. Herhangi bir ölçüm geldikten veya simulation-run rezerve edildikten sonra plan kilitlenir. Farklı hedefler için yeni görev oluşturun. Ölçümler ve geçmiş plan sürümleri korunur.
