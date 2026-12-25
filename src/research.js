@@ -1,6 +1,7 @@
 import { trEn, isEnglish } from "./language.js";
 import { serverFetch, serverMessage } from "./serverMessages.js";
 import { measuredArea } from "./api.js";
+import { bottomAt } from "./model.js";
 // Research requests contain selected data and settings only; never credentials.
 export const RESEARCH_DEFAULTS = {
   parameter: "temp", reference_id: "research-fixture-v1", start: "", end: "",
@@ -9,19 +10,31 @@ export const RESEARCH_DEFAULTS = {
   gp_length_m: "15", gp_noise: "0.1", latitude: "", longitude: "",
 };
 
-// The 4D view opens with every mission of the same source: the chosen one first, then the newest.
-export function defaultMissionIds(mission, missions, limit = 24) {
-  const others = missions.filter((item) => item.source === mission.source && item.id !== mission.id);
+// Local metres of the pond model. In this reference the 4D view calculates the pond, not a box.
+export const POND_REFERENCE = "demo-pond-v1";
+export const POND_CELL = 5;
+export const POND_AREA = { xmin: "-55", xmax: "45", ymin: "-50", ymax: "55" };
+export const inPond = (reference_id) => reference_id?.trim() === POND_REFERENCE;
+
+// "Sentetik gölet | 2026-01" and "Sentetik gölet | 2026-02" are one series of missions.
+const series = (mission) => (mission.name?.includes(" | ") ? mission.name.split(" | ")[0] : null);
+
+// The 4D view opens with the chosen mission first, then the newest ones: of its series when it has
+// one, otherwise of the same source.
+export function defaultMissionIds(mission, missions, limit = 24, ownSeries = true) {
+  const name = ownSeries ? series(mission) : null;
+  const others = missions.filter((item) => item.source === mission.source && item.id !== mission.id && (!name || series(item) === name));
   return [mission, ...others].slice(0, limit).map((item) => item.id);
 }
 
 // The calculated box. The default stays while it contains the measured points; otherwise it follows them.
 export function researchBox(records, reference_id) {
   const { xmin, xmax, ymin, ymax, dmin, dmax } = RESEARCH_DEFAULTS;
-  const box = { xmin, xmax, ymin, ymax, dmin, dmax }, area = measuredArea(records, reference_id);
+  const pond = inPond(reference_id);
+  const box = { xmin, xmax, ymin, ymax, dmin, dmax, ...(pond && POND_AREA) }, area = measuredArea(records, reference_id);
   if (!area) return box;
   const inside = ([low, high], min, max) => low >= Number(min) && high <= Number(max);
-  if (!inside(area.x, xmin, xmax) || !inside(area.north, ymin, ymax)) Object.assign(box, area.map);
+  if (!pond && (!inside(area.x, xmin, xmax) || !inside(area.north, ymin, ymax))) Object.assign(box, area.map);
   const [shallow, deep] = area.depth;
   if (!inside(area.depth, dmin, dmax))
     Object.assign(box, { dmin: String(shallow), dmax: String(deep > shallow ? deep : shallow + 1) });
@@ -74,6 +87,17 @@ export function researchGrid(form) {
   if (!(xmin < xmax && ymin < ymax && dmin >= 0 && dmin < dmax))
     throw new Error(trEn("Izgara alt sınırları üst sınırlardan küçük, derinlikler sıfır veya pozitif olmalı.", "Grid minima must be below maxima, and depths must be zero or positive."));
   const points = [];
+  if (inPond(form.reference_id)) {
+    // Square cells inside the shore and above the schematic bed; nothing is estimated on land.
+    for (const depth_m of [dmin, (dmin + dmax) / 2, dmax])
+      for (let north_m = ymin + POND_CELL / 2; north_m < ymax; north_m += POND_CELL)
+        for (let x_m = xmin + POND_CELL / 2; x_m < xmax; x_m += POND_CELL) {
+          if (bottomAt(x_m, north_m) >= Math.max(depth_m, 0.1)) points.push({ x_m, north_m, depth_m });
+          if (points.length > 800) throw new Error(trEn("Alan çok büyük. Sınırları daraltın.", "The area is too large. Narrow the limits."));
+        }
+    if (!points.length) throw new Error(trEn("Seçilen alan ve derinlikler göletin dışında kalıyor.", "The selected area and depths are outside the pond."));
+    return points;
+  }
   for (let d = 0; d < 3; d++)
     for (let y = 0; y < 7; y++)
       for (let x = 0; x < 7; x++)

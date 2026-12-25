@@ -163,3 +163,20 @@ The demo and API workspace share a language setting in localStorage under aquatw
 - 4D renkleri varsayılan olarak bütün dönemlerde aynı ölçeği kullanır. İsteğe bağlı "Bu dönem" ölçeği dönem içi farkı gösterir; dönemler arası karşılaştırma için kullanılamayacağı ekranda yazar.
 - Arayüzde "API çalışma alanı" yerine "Kayıtlı veriler" denir; kaynak ve davranış aynıdır. Eski kayıtlardaki "API çalışma alanı" bu alandır.
 - Doğrulama: 37 frontend ve 91 backend testi, üretim derlemesi ve 10 Playwright senaryosu yerelde geçti. Gerçek kullanıcıyla denenmedi.
+
+### 2026-12-25 — Su ve doğa görünümü
+
+- Demo sahnesindeki tel kafes dip yerine su yüzeyi, kum kıyı, dolu dip ve bitkiler çizilir (`src/pond.js`). Bunlar temsilîdir, ölçüm değildir; sahnede bu yazar. Derinlik çizgileri şematik dip modelinden gelir.
+- Ölçüm noktaları suyun üstüne, gerçek Cividis renkleriyle ve beyaz kenarla çizilir; su rengi değerleri değiştirmez. Hareket azaltma açıkken su durur.
+- Arayüz renkleri açık mavi, yaprak ve kum tonlarına çekildi; veri renkleri değişmedi.
+- Göletin kıyısı artık oval değil: ikinci ilerleme raporundaki Şekil 2.1 uydu çiziminden yaklaşık çıkarıldı (`src/shoreline.js`, yaklaşık 97 × 103 m ve 6.300 m²). Saha ölçümü değildir. Derinlik ölçülmediği için dip temsilî kalır; görsel abartı 5×'ten 8×'e çıktı ve ekranda yazar.
+- Yerel koordinatlarda `z` kuzeydir. Sahne bunu daha önce ters çiziyordu, düzeltildi. Demo istasyonları gerçek şekle yayıldı; tarayıcıda saklı demo kayıtları istasyonlarının yeni yerini alır. API kayıtları değişmez.
+- Doğrulama: 39 frontend ve 91 backend testi, üretim derlemesi ve 10 Playwright senaryosu yerelde geçti. Gerçek kullanıcıyla denenmedi.
+
+### 2026-12-25 — 4D görünümün gölete uyarlanması
+
+- `demo-pond-v1` referanslı görevlerde 4D sahne ve 2D harita kutu yerine göletin kıyısını kullanır. Hesap 5 m aralıklı, yalnız kıyının içinde ve temsilî dibin üstündedir. Diğer referanslar kutu görünümünde kalır.
+- `send_research_fixture.py --layout pond` 24 uydurma istasyonlu ayrı bir yapay veri seti üretir. Rapordaki deneylerin dayandığı 5 istasyonlu set değişmedi.
+- Bir görev serisi açılınca yalnız o serinin ayları seçilir; "Tüm görevler" hepsini seçer.
+- Araştırma sınırları dönem başına 1.000 gözlem ve 800 noktaya çıktı. Yerel ölçümde bir ay yaklaşık 0,3 sn, bütün yıl tek dönem olarak yaklaşık 8 sn sürdü.
+- Doğrulama: 42 frontend ve 92 backend testi, üretim derlemesi ve 10 Playwright senaryosu yerelde geçti. İstasyon yerleri ve değerler saha verisi değildir.

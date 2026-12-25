@@ -1,4 +1,5 @@
 import { trEn } from "./language.js";
+import { shoreFactor } from "./shoreline.js";
 import { CIVIDIS, DIVERGING } from "./palettes.js";
 export const PARAMS = {
   do: {
@@ -51,20 +52,21 @@ export const PHASES = {
   get done() { return trEn("Görev tamamlandı", "Mission complete"); },
   get review() { return trEn("Ölçüm kararsız · tekrar gerekli", "Unstable measurement · retry required"); },
 };
+// Local metres: x points east, z points north.
 export function inside(x, z) {
-  return (x / 43) ** 2 + (z / 25) ** 2 <= 1;
+  return shoreFactor(x, z) <= 1;
 }
+// The depth of the real pond has not been measured; this bowl is only for the demo.
 export function bottomAt(x, z) {
-  return inside(x, z)
-    ? 0.4 + 4.3 * Math.sqrt(Math.max(0, 1 - (x / 43) ** 2 - (z / 25) ** 2))
-    : 0;
+  const r = shoreFactor(x, z);
+  return r <= 1 ? 0.4 + 4.3 * Math.sqrt(1 - r * r) : 0;
 }
 export const STATIONS = [
-  [-26, 8],
-  [-12, -11],
-  [8, -7],
-  [23, 9],
-  [29, 14],
+  [-26, -8],
+  [-6, 30],
+  [14, 12],
+  [26, -8],
+  [-10, -36],
 ].map(([x, z], i) => ({
   id: `S0${i + 1}`,
   x,
@@ -270,8 +272,8 @@ export function crossValidate(records, param) {
 export function recommendations(records) {
   if (accepted(records).length < 3) return [];
   const candidates = [];
-  for (let x = -32; x <= 32; x += 8)
-    for (let z = -16; z <= 16; z += 8)
+  for (let x = -40; x <= 40; x += 8)
+    for (let z = -40; z <= 40; z += 8)
       for (const d of [1, 2, 3]) {
         if (bottomAt(x, z) < d + CLEARANCE) continue;
         const p = predict(records, "do", x, z, d);
@@ -424,5 +426,12 @@ export function validateSaved(value) {
     )
   )
     return null;
-  return value;
+  // Records saved before the pond had its real outline take the current station position.
+  return {
+    ...value,
+    records: value.records.map((r) => {
+      const { x, z } = STATIONS.find((s) => s.id === r.station);
+      return { ...r, x, z };
+    }),
+  };
 }

@@ -4,6 +4,7 @@ import {
   initialMission,
   advanceMission,
   STATIONS,
+  inside,
   targets,
   TOTAL,
   INITIAL_RECORDS,
@@ -110,4 +111,27 @@ test("records without a value sort last in both directions", () => {
     filterRecords(rows, { sort: "temp", direction }).map((r) => r.id).join("");
   assert.equal(order("asc"), "cbad");
   assert.equal(order("desc"), "bcad");
+});
+test("the pond keeps the size and direction of the satellite outline", () => {
+  let area = 0, east = [0, 0], north = [0, 0];
+  for (let x = -60; x < 60; x++)
+    for (let z = -60; z < 60; z++)
+      if (inside(x + 0.5, z + 0.5)) {
+        area++;
+        east = [Math.min(east[0], x), Math.max(east[1], x + 1)];
+        north = [Math.min(north[0], z), Math.max(north[1], z + 1)];
+      }
+  assert.ok(Math.abs(area - 6300) < 150, `area ${area}`);
+  assert.ok(Math.abs(east[1] - east[0] - 97) <= 3 && Math.abs(north[1] - north[0] - 103) <= 3);
+  // The narrow northern arm lies east of the middle; the opposite corner is land.
+  assert.ok(inside(8, 48) && !inside(-40, 40));
+  for (const s of STATIONS) assert.ok(inside(s.x, s.z) && targets(s).length >= 2);
+});
+test("saved demo records follow their station when the pond outline changes", () => {
+  const moved = validateSaved({
+    version: 2,
+    records: INITIAL_RECORDS.map((r) => ({ ...r, x: 0, z: 0 })),
+    mission: initialMission(),
+  });
+  assert.deepEqual(moved.records, INITIAL_RECORDS);
 });

@@ -5,7 +5,8 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { wheelScrollsPage } from "./pageScroll.js";
 import { Focus, Minus, Plus, RotateCcw, RotateCw } from "lucide-react";
 import { dataColor, PARAMS } from "./model.js";
-import { depthExaggeration } from "./research.js";
+import { POND_AREA, depthExaggeration } from "./research.js";
+import { DEPTH_SCALE, buildPond } from "./pond.js";
 
 const LABEL_PX = 21; // Screen height of a label, independent of zoom and canvas size.
 
@@ -28,6 +29,7 @@ export default function ResearchTwin({
   maxStd = 0,
   range = null,
   theme = "light",
+  pond = false,
 }) {
   const host = useRef(null);
   const engine = useRef(null);
@@ -52,14 +54,19 @@ export default function ResearchTwin({
   const bounds = useMemo(() => {
     const all = [...points, ...predictions.filter(located)];
     if (!all.length || (!points.length && !cells.length)) return null;
+    if (pond) return {
+      x_m: [Number(POND_AREA.xmin), Number(POND_AREA.xmax)],
+      north_m: [Number(POND_AREA.ymin), Number(POND_AREA.ymax)],
+      depth_m: [0, 4.7], // The schematic bed.
+    };
     return Object.fromEntries(["x_m", "north_m", "depth_m"].map((key) => [key, [
       Math.min(...all.map((point) => point[key])),
       Math.max(...all.map((point) => point[key])),
     ]]));
-  }, [points, cells, predictions]);
+  }, [points, cells, predictions, pond]);
   const usable = Boolean(bounds && palette);
   const size = bounds && Object.fromEntries(Object.entries(bounds).map(([key, [min, max]]) => [key, max - min]));
-  const exaggeration = size ? depthExaggeration(Math.max(size.x_m, size.north_m), size.depth_m) : 1;
+  const exaggeration = pond ? DEPTH_SCALE : size ? depthExaggeration(Math.max(size.x_m, size.north_m), size.depth_m) : 1;
 
   // Renderer, camera and controls live as long as the view. New data never moves the camera.
   useEffect(() => {
@@ -84,18 +91,19 @@ export default function ResearchTwin({
     controls.enableDamping = false;
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
-    let radius = 0, moved = false, targets = [], labels = [], frameId = 0;
+    let radius = 0, moved = false, targets = [], labels = [], frameId = 0, scenery = null;
     const render = () => {
       if (!frameId) frameId = window.requestAnimationFrame(() => {
         frameId = 0;
+        scenery?.update(0, camera, true);
         renderer.render(scene, camera);
       });
     };
     const reset = () => {
       moved = false;
-      const distance = radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * 0.88 * Math.max(1, 1.7 / camera.aspect);
+      const distance = radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * (pond ? 0.72 : 0.88) * Math.max(1, 1.7 / camera.aspect);
       controls.target.set(0, 0, 0);
-      camera.position.set(0.62, 0.62, 1.2).normalize().multiplyScalar(distance);
+      camera.position.set(...(pond ? [0.45, 1.05, 0.95] : [0.62, 0.62, 1.2])).normalize().multiplyScalar(distance);
       controls.update();
       render();
     };
@@ -159,6 +167,16 @@ export default function ResearchTwin({
           labels = [];
         };
       },
+      surround(next) {
+        scenery = next;
+        scene.add(next.group);
+        render();
+        return () => {
+          scene.remove(next.group);
+          scenery = null;
+          next.dispose();
+        };
+      },
       rotate(yaw, pitch = 0) {
         moved = true;
         const spherical = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
@@ -195,7 +213,18 @@ export default function ResearchTwin({
       renderer.forceContextLoss();
       canvas.remove();
     };
-  }, [usable]);
+  }, [usable, pond]);
+
+  // Shore, plants and bed around the data. They stay while the period changes.
+  useEffect(() => {
+    if (!pond || !engine.current || !bounds) return;
+    const scenery = buildPond({ water: false });
+    const middle = ([min, max]) => (min + max) / 2;
+    scenery.group.position.set(-middle(bounds.x_m), middle(bounds.depth_m) * DEPTH_SCALE, middle(bounds.north_m));
+    scenery.group.add(new THREE.AmbientLight(0xffffff, 2), new THREE.DirectionalLight(0xffffff, 2));
+    scenery.paint(theme);
+    return engine.current.surround(scenery);
+  }, [pond, theme, usable]);
 
   // Data, colours and labels of the current period.
   useEffect(() => {
@@ -257,14 +286,15 @@ export default function ResearchTwin({
       const value = uncertainty
         ? palette.min + (maxStd > 0 ? estimate.std / maxStd : 0) * (palette.max - palette.min)
         : estimate.value;
-      const cell = new THREE.Mesh(box, material(dataColor(value, parameter, { range }), 0.36));
+      const cell = new THREE.Mesh(box, material(dataColor(value, parameter, { range }), pond ? 0.62 : 0.36));
+      cell.renderOrder = 1.5;
       cell.position.copy(position(point));
       cell.userData.hover = { measured: false, point };
       content.add(cell);
       interactive.push(cell);
     }
     const [halfX, halfY, halfZ] = spans.map((value) => value / 2);
-    content.add(new THREE.Box3Helper(new THREE.Box3(new THREE.Vector3(-halfX, -halfY, -halfZ), new THREE.Vector3(halfX, halfY, halfZ)), ink));
+    if (!pond) content.add(new THREE.Box3Helper(new THREE.Box3(new THREE.Vector3(-halfX, -halfY, -halfZ), new THREE.Vector3(halfX, halfY, halfZ)), ink));
     const labels = [];
     function label(text, x, y, z, [anchorX, anchorY] = [0.5, 0.5]) {
       const canvas = document.createElement("canvas");
@@ -293,12 +323,15 @@ export default function ResearchTwin({
       labels.push(sprite);
       content.add(sprite);
     }
-    label(`${trEn("Doğu", "East")} ${number(bounds.x_m[0])} → ${number(bounds.x_m[1])} m`, 0, -halfY, halfZ + unit * 0.04, [0.5, 1]);
-    label(`${trEn("Kuzey", "North")} ${number(bounds.north_m[0])} → ${number(bounds.north_m[1])} m`, halfX + unit * 0.04, -halfY, 0, [0.4, 1]);
+    if (pond) label(trEn("Kuzey ↑", "North ↑"), 10, halfY, -halfZ * 1.12);
+    if (!pond) label(`${trEn("Doğu", "East")} ${number(bounds.x_m[0])} → ${number(bounds.x_m[1])} m`, 0, -halfY, halfZ + unit * 0.04, [0.5, 1]);
+    if (!pond) label(`${trEn("Kuzey", "North")} ${number(bounds.north_m[0])} → ${number(bounds.north_m[1])} m`, halfX + unit * 0.04, -halfY, 0, [0.4, 1]);
+    // Beside the box corner, or on the western shore of the pond.
+    const depthX = -halfX - unit * 0.02, depthZ = pond ? center.north_m + 20 : halfZ;
     const depths = [...new Set(grid.map((point) => point.depth_m))].sort((a, b) => a - b);
     for (const depth of depths.length && depths.length <= 6 ? depths : bounds.depth_m)
-      label(`${number(depth)} m`, -halfX - unit * 0.02, -(depth - center.depth_m) * exaggeration, halfZ, [1, 0.5]);
-    label(trEn("Derinlik ↓", "Depth ↓"), -halfX - unit * 0.02, halfY + unit * 0.02, halfZ, [1, -0.6]);
+      label(`${number(depth)} m`, depthX, -(depth - center.depth_m) * exaggeration, depthZ, [1, 0.5]);
+    label(trEn("Derinlik ↓", "Depth ↓"), depthX, halfY + unit * 0.02, depthZ, [1, -0.6]);
     const stations = new Map();
     for (const point of points) {
       const shallowest = stations.get(point.station_id);
@@ -320,7 +353,7 @@ export default function ResearchTwin({
       });
       for (const item of disposable) item.dispose();
     };
-  }, [points, cells, bounds, predictions, palette, parameter, model, uncertainty, maxStd, range, theme, exaggeration, english, usable]);
+  }, [points, cells, bounds, predictions, palette, parameter, model, uncertainty, maxStd, range, theme, exaggeration, english, usable, pond]);
 
   function keyboard(event) {
     const actions = {
@@ -365,6 +398,7 @@ export default function ResearchTwin({
         </div>}
         {!hover && <p className="research-hint">{trEn("Döndürmek için sürükleyin · yakınlaştırmak için Ctrl + tekerlek · değer için bir noktaya gelin veya dokunun", "Drag to rotate · Ctrl + wheel to zoom · hover over or tap a point for its value")}</p>}
         {exaggeration > 1 && <span className="chip research-exaggeration">{isEnglish() ? `Depth drawn ${exaggeration}× larger` : `Derinlik ${exaggeration}× büyütülmüş`}</span>}
+        {pond && <span className="chip research-pond-note">{trEn("Kıyı yaklaşık · dip temsilî", "Approximate shore · illustrative bed")}</span>}
       </div>
       <p id={helpId} className="sr-only">
         {trEn("Küreler ölçüm, saydam kutular model tahminidir. Değerlerin tamamı sayısal tablolardadır.", "Spheres are observations and translucent boxes are model estimates. All values are in the numerical tables.")}

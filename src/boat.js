@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 // Illustrative twin-hull boat, drawn larger than scale so it stays visible.
 // It faces +z; the sensor cable runs through the open middle at x = z = 0.
-const SCALE = 1.25,
+const SCALE = 1.8,
   FRAME = 4.9;
 export const WINCH_HEIGHT = FRAME * SCALE;
 export const BOAT_TOP = 7.6 * SCALE;

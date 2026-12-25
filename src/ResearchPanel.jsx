@@ -6,7 +6,8 @@ import { PARAMS, dataColor, legendStops } from "./model.js";
 import { CIVIDIS } from "./palettes.js";
 import { displayMissionName } from "./api.js";
 import { ColorScale, Fold, PageIntro, revealInvalid } from "./components.jsx";
-import { RESEARCH_DEFAULTS, defaultMissionIds, frameAt, periodLabel, researchBody, researchBox, researchSelection, researchRequest, researchDownload, slicePredictions, periodRange } from "./research.js";
+import { SHORE_POINTS, shoreRadius } from "./shoreline.js";
+import { POND_CELL, RESEARCH_DEFAULTS, defaultMissionIds, inPond, frameAt, periodLabel, researchBody, researchBox, researchSelection, researchRequest, researchDownload, slicePredictions, periodRange } from "./research.js";
 import "./research.css";
 
 const ResearchTwin = lazy(() => import("./ResearchTwin.jsx"));
@@ -16,10 +17,19 @@ const count = (n, turkish, english) => `${n} ${trEn(turkish, n === 1 ? english :
 const stamp = (value) => new Date(value).toLocaleString(trEn("tr-TR", "en-GB"), { timeZone: "UTC", year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 const periods = { get day() { return trEn("Gün", "Day"); }, get week() { return trEn("Hafta", "Week"); }, get month() { return trEn("Ay", "Month"); }, get season() { return trEn("Çeyrek (3 ay)", "Quarter (3 months)"); }, get year() { return trEn("Yıl", "Year"); } };
 
+const SHORE = Array.from({ length: SHORE_POINTS }, (_, i) => {
+  const angle = (i / SHORE_POINTS) * Math.PI * 2, reach = shoreRadius(angle);
+  return [reach * Math.cos(angle), -reach * Math.sin(angle)]; // East, north.
+});
+
 function SliceMap({ result, depth, model, uncertainty, maxStd, range }) {
   const analysis = result.analysis, form = result.form;
   const xmin = Number(form.xmin), xmax = Number(form.xmax), ymin = Number(form.ymin), ymax = Number(form.ymax);
-  const left = 60, top = 20, width = 560, height = 300;
+  // The pond is drawn to scale; other areas fill the picture.
+  const pond = inPond(form.reference_id);
+  const top = 20, height = pond ? 420 : 300, width = pond ? Math.min(560, height * (xmax - xmin) / (ymax - ymin)) : 560;
+  const left = pond ? 60 + (560 - width) / 2 : 60, foot = top + height;
+  const halfX = pond ? width * POND_CELL / (xmax - xmin) / 2 : width / 12, halfY = pond ? height * POND_CELL / (ymax - ymin) / 2 : height / 12;
   const x = (n) => left + (n - xmin) / (xmax - xmin) * width;
   const y = (n) => top + height - (n - ymin) / (ymax - ymin) * height;
   const cells = slicePredictions(analysis.predictions || [], depth);
@@ -28,21 +38,22 @@ function SliceMap({ result, depth, model, uncertainty, maxStd, range }) {
   const palette = PARAMS[analysis.parameter];
   return (
     <figure className="research-map">
-      <svg viewBox="0 0 650 365" role="img" aria-label={(isEnglish() ? `${uncertainty ? "GP standard deviation" : "Water quality"} 2D depth map` : `${uncertainty ? "GP standart sapma" : "Su kalitesi"} 2D derinlik haritası`)}>
+      <svg viewBox={`0 0 650 ${foot + 45}`} role="img" aria-label={(isEnglish() ? `${uncertainty ? "GP standard deviation" : "Water quality"} 2D depth map` : `${uncertainty ? "GP standart sapma" : "Su kalitesi"} 2D derinlik haritası`)}>
         <rect x={left} y={top} width={width} height={height} fill="var(--surface-alt)" stroke="var(--line)" />
+        {pond && <polygon points={SHORE.map(([east, north]) => `${x(east)},${y(north)}`).join(" ")} fill="var(--surface)" stroke="var(--accent)" strokeWidth="2" />}
         {cells.map((p, index) => {
           const estimate = p[model];
           const value = uncertainty ? p.gp?.std : estimate?.value;
           if (!Number.isFinite(value)) return null;
           const fill = uncertainty ? CIVIDIS[Math.round((maxStd ? value / maxStd : 0) * 255)] : dataColor(value, analysis.parameter, { range });
-          const x1 = Math.max(left, x(p.x_m) - width / 12), x2 = Math.min(left + width, x(p.x_m) + width / 12);
-          const y1 = Math.max(top, y(p.north_m) - height / 12), y2 = Math.min(top + height, y(p.north_m) + height / 12);
+          const x1 = Math.max(left, x(p.x_m) - halfX), x2 = Math.min(left + width, x(p.x_m) + halfX);
+          const y1 = Math.max(top, y(p.north_m) - halfY), y2 = Math.min(top + height, y(p.north_m) + halfY);
           return <rect key={index} x={x1} y={y1} width={x2 - x1} height={y2 - y1} fill={fill} opacity="0.88"><title>{(isEnglish() ? `Estimate · east ${number(p.x_m)} m, north ${number(p.north_m)} m, depth ${number(p.depth_m)} m · ${uncertainty ? "GP σ" : model.toUpperCase()} ${number(value)} ${palette.unit}` : `Tahmin · doğu ${number(p.x_m)} m, kuzey ${number(p.north_m)} m, derinlik ${number(p.depth_m)} m · ${uncertainty ? "GP σ" : model.toUpperCase()} ${number(value)} ${palette.unit}`)}</title></rect>;
         })}
         {observations.map((o) => <g key={o.id}><circle cx={x(o.x_m)} cy={y(o.north_m)} r="5" fill="var(--surface)" stroke="var(--text)" strokeWidth="2"><title>{(isEnglish() ? `Observation ${o.station_id} · ${number(o.value)} ${palette.unit} · actual depth ${number(o.depth_m)} m` : `Ölçüm ${o.station_id} · ${number(o.value)} ${palette.unit} · gerçek derinlik ${number(o.depth_m)} m`)}</title></circle></g>)}
-        {[0, 0.5, 1].map((t) => <g key={t} fill="var(--text)" fontSize="12"><text x={left + t * width} y="340" textAnchor="middle">{number(xmin + t * (xmax - xmin), 1)}</text><text x="52" y={top + height - t * height + 4} textAnchor="end">{number(ymin + t * (ymax - ymin), 1)}</text></g>)}
-        <text x="340" y="362" fill="var(--text)" textAnchor="middle" fontSize="12">{trEn("Doğu / x (m)", "East / x (m)")}</text>
-        <text transform="translate(13 174) rotate(-90)" fill="var(--text)" textAnchor="middle" fontSize="12">{trEn("Kuzey (m)", "North (m)")}</text>
+        {[0, 0.5, 1].map((t) => <g key={t} fill="var(--text)" fontSize="12"><text x={left + t * width} y={foot + 20} textAnchor="middle">{number(xmin + t * (xmax - xmin), 1)}</text><text x={left - 8} y={top + height - t * height + 4} textAnchor="end">{number(ymin + t * (ymax - ymin), 1)}</text></g>)}
+        <text x={left + width / 2} y={foot + 42} fill="var(--text)" textAnchor="middle" fontSize="12">{trEn("Doğu / x (m)", "East / x (m)")}</text>
+        <text transform={`translate(${left - 47} ${top + height / 2}) rotate(-90)`} fill="var(--text)" textAnchor="middle" fontSize="12">{trEn("Kuzey (m)", "North (m)")}</text>
       </svg>
       <figcaption>{trEn("Seçilen derinliğin ±", "Observations within ±")}{number(band)} {trEn("m yakınındaki ölçümler gösterilir. Boş hücre, yakında ölçüm yok demektir.", "m of the selected depth are shown. An empty cell has no observation nearby.")}</figcaption>
     </figure>
@@ -242,7 +253,7 @@ export default function ResearchPanel({ mission, missions = [], records = [], re
         {result && !analysis && <div className="research-wait"><strong>{trEn("Bu seçimde gösterilecek ölçüm yok", "No observations to show for this selection")}</strong><p>{isEnglish() ? `The selected missions contain no usable “${PARAMS[result.form.parameter].label}” observation. Choose another value above, or another mission.` : `Seçilen görevlerde kullanılabilir “${PARAMS[result.form.parameter].label}” ölçümü bulunamadı. Üstten başka bir değer veya başka bir görev seçin.`}</p><Exclusions counts={result.timeline.excluded} /></div>}
         {analysis && <div className="research-result" role="group" aria-label={trEn("Araştırma sonuçları", "Research results")} aria-busy={Boolean(busy)}>
           <div className="research-visual">
-            {view === "2d" ? <SliceMap result={result} depth={selectedDepth} model={model} uncertainty={uncertainty} maxStd={maxStd} range={range} /> : <Suspense fallback={<p className="research-wait" role="status">{trEn("3D görünüm yükleniyor…", "Loading the 3D view…")}</p>}><ResearchTwin observations={analysis.observations || []} predictions={analysis.predictions || []} parameter={analysis.parameter} model={model} uncertainty={uncertainty} maxStd={maxStd} range={range} theme={theme} /></Suspense>}
+            {view === "2d" ? <SliceMap result={result} depth={selectedDepth} model={model} uncertainty={uncertainty} maxStd={maxStd} range={range} /> : <Suspense fallback={<p className="research-wait" role="status">{trEn("3D görünüm yükleniyor…", "Loading the 3D view…")}</p>}><ResearchTwin observations={analysis.observations || []} predictions={analysis.predictions || []} parameter={analysis.parameter} model={model} uncertainty={uncertainty} maxStd={maxStd} range={range} theme={theme} pond={inPond(result.form.reference_id)} /></Suspense>}
           </div>
           <aside className="research-now" aria-label={trEn("Gösterilen dönem", "Period shown")}>
             <div>
@@ -311,7 +322,7 @@ export default function ResearchPanel({ mission, missions = [], records = [], re
               <fieldset disabled={busy === "all"} className="research-group">
                 <legend>{trEn("Hangi görevler dahil?", "Which missions are included?")}</legend>
                 <p className="caption">{trEn("Yalnız aynı kaynak türündeki görevler birlikte hesaplanır; en çok 24 görev seçilebilir.", "Only missions of the same source type are calculated together; up to 24 can be selected.")}{eligible.length > 24 && trEn(" Başlangıçta en yeni 24 görev seçilidir.", " The newest 24 are selected at first.")}</p>
-                <div className="research-actions"><button type="button" className="btn small" onClick={() => setPicked(null)}>{eligible.length > 24 ? trEn("En yeni 24 görev", "Newest 24 missions") : trEn("Tüm görevler", "All missions")}</button><button type="button" className="btn small" onClick={() => setPicked([mission.id])}>{trEn("Yalnız bu görev", "This mission only")}</button></div>
+                <div className="research-actions"><button type="button" className="btn small" onClick={() => setPicked(defaultMissionIds(mission, missions, 24, false))}>{eligible.length > 24 ? trEn("En yeni 24 görev", "Newest 24 missions") : trEn("Tüm görevler", "All missions")}</button><button type="button" className="btn small" onClick={() => setPicked([mission.id])}>{trEn("Yalnız bu görev", "This mission only")}</button></div>
                 <div className="research-missions">{eligible.map((item) => <label key={item.id}><input type="checkbox" checked={missionIds.includes(item.id)} disabled={!missionIds.includes(item.id) && missionIds.length >= 24} onChange={(e) => setPicked(e.target.checked ? [...missionIds, item.id] : missionIds.filter((id) => id !== item.id))} />{displayMissionName(item.name)}</label>)}</div>
               </fieldset>
               <fieldset disabled={busy === "all"} className="research-fields">
@@ -330,10 +341,10 @@ export default function ResearchPanel({ mission, missions = [], records = [], re
                 {field("power", trEn("IDW kuvveti", "IDW power"), { min: 1, max: 4 })}
               </fieldset>
               <fieldset disabled={busy === "all"} className="research-fields">
-                <legend>{trEn("Hesaplanan kutu · 7 × 7 × 3 nokta", "Calculated box · 7 × 7 × 3 points")}</legend>
+                <legend>{inPond(form.reference_id) ? trEn("Göletin içinde hesaplanan alan · 5 m aralık, 3 derinlik", "Area calculated inside the pond · 5 m spacing, 3 depths") : trEn("Hesaplanan kutu · 7 × 7 × 3 nokta", "Calculated box · 7 × 7 × 3 points")}</legend>
                 {[["xmin", trEn("Doğu alt sınırı (m)", "East minimum (m)")], ["xmax", trEn("Doğu üst sınırı (m)", "East maximum (m)")], ["ymin", trEn("Kuzey alt sınırı (m)", "North minimum (m)")], ["ymax", trEn("Kuzey üst sınırı (m)", "North maximum (m)")], ["dmin", trEn("En sığ derinlik (m)", "Minimum depth (m)")], ["dmax", trEn("En derin derinlik (m)", "Maximum depth (m)")]].map(([key, label]) => field(key, label))}
               </fieldset>
-              <p className="caption">{trEn("Kutu gölet kıyısı veya batimetri değildir. Başlangıç noktasını, referansı ve ölçüm sınırlarını siz doğrulamalısınız.", "The box does not represent the pond shoreline or bathymetry. The origin, reference and sampling limits require your verification.")}</p>
+              <p className="caption">{trEn("Kutu gölet kıyısı veya batimetri değildir; gölet modelindeki kıyı uydu görüntüsünden yaklaşıktır, dip temsilîdir. Başlangıç noktasını, referansı ve ölçüm sınırlarını siz doğrulamalısınız.", "The box does not represent the pond shoreline or bathymetry; in the pond model the shore is approximated from a satellite image and the bed is illustrative. The origin, reference and sampling limits require your verification.")}</p>
               <div className="research-actions">
                 <button className="btn primary" disabled={busy === "all" || !missionIds.length}>{busy === "all" ? trEn("Araştırma hesaplanıyor…", "Research running…") : trEn("Araştırmayı hesapla", "Run research")}</button>
                 <button type="button" className="btn" disabled={busy === "all"} onClick={() => { setDraft(AUTOMATIC); setPicked(null); }}>{trEn("Varsayılan ayarlar", "Default settings")}</button>
@@ -344,7 +355,7 @@ export default function ResearchPanel({ mission, missions = [], records = [], re
         <Fold title={trEn("Bu görünüm nasıl okunur, sınırları neler?", "How to read this view, and its limits")}>
           <ul>
             <li>{trEn("Küreler kayıtlı ölçümler, renkli kutular modelin tahminidir. Yakında ölçüm yoksa kutu çizilmez.", "Spheres are the stored observations; coloured boxes are model estimates. No box is drawn where there is no observation nearby.")}</li>
-            <li>{trEn("Gölet derinliğine göre çok geniştir; bu yüzden 3D görünümde derinlik büyütülür ve katsayısı resmin üzerinde yazar. Kıyı ve gölet dibi gösterilmez.", "A pond is far wider than it is deep, so the 3D view enlarges depth and states the factor on the picture. Shoreline and pond bottom are not shown.")}</li>
+            <li>{trEn("Gölet derinliğine göre çok geniştir; bu yüzden 3D görünümde derinlik büyütülür ve katsayısı resmin üzerinde yazar. Gölet modelinde kıyı uydu görüntüsünden yaklaşık, dip temsilîdir; diğer konum sistemlerinde kıyı çizilmez.", "A pond is far wider than it is deep, so the 3D view enlarges depth and states the factor on the picture. In the pond model the shore is approximated from a satellite image and the bed is illustrative; other coordinate references show no shore.")}</li>
             <li>{trEn("Renk sınırları dönemler arasında sabittir; böylece aylar karşılaştırılabilir. Aralık dışı değerler uç renge kırpılır.", "Colour limits stay fixed between periods, so months can be compared. Out-of-range values use the endpoint colour.")}</li>
             <li>{trEn("GP aralıkları seçilen model varsayımlarına bağlıdır; saha verisiyle kalibre edilmiş güven aralığı değildir.", "GP intervals depend on the selected model assumptions and have not been calibrated against field data.")}</li>
           </ul>

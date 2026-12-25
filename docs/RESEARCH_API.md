@@ -32,7 +32,7 @@ Araştırma isteğine şu alanlar eklenir:
 }
 ```
 
-Örnek UUID yerine mevcut görevin gerçek UUID'sini verin. Sınırlar: 10.000 ham ölçüm, 200 seçili gözlem, 400 sorgu/adayı, 32 fiziksel istasyon CV grubu, en fazla 10 öneri. Sayısal araştırma sınırları `|x|/|north|≤10^7 m`, `depth≤10000 m`, `|value|≤10^100` şeklindedir; bunlar fiziksel güvenli derinlik/konum aralığı değildir. `depth_scale>0` (≤100), `power=1..4`, `radius_m>0` (≤100000), `gp_length_m=10^-6..100000`, `gp_noise=0..10` gerekir.
+Örnek UUID yerine mevcut görevin gerçek UUID'sini verin. Sınırlar: 10.000 ham ölçüm, 1.000 seçili gözlem, 800 sorgu/adayı, 32 fiziksel istasyon CV grubu, en fazla 10 öneri. Sayısal araştırma sınırları `|x|/|north|≤10^7 m`, `depth≤10000 m`, `|value|≤10^100` şeklindedir; bunlar fiziksel güvenli derinlik/konum aralığı değildir. `depth_scale>0` (≤100), `power=1..4`, `radius_m>0` (≤100000), `gp_length_m=10^-6..100000`, `gp_noise=0..10` gerekir.
 
 IDW aynı legacy hesaplamadır: ölçekli 3D metre mesafesi, yarıçap içindeki destek, ölçülen tam noktada en yeni gerçek gözlem, diğer noktalarda en az iki farklı destek konumu. GP birim genlikli **sabit RBF** çekirdeği ve Cholesky çözümü kullanır. Hiperparametre optimizasyonu yapılmaz. Hedefin ortalama/standart sapması sadece eğitim kümesinden hesaplanır; sabit eğitim değerlerinde açık 1 birim genlik kullanılır. `gp_noise`, normalize hedef birimindeki gözlem gürültüsünün standart sapmasıdır; fiziksel sensör kalibrasyonu değildir. Kararlılık köşegenine `10^-10` eklenir. `gp_length_m`, derinlik çarpanı uygulandıktan sonraki mesafe ölçeğidir.
 

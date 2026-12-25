@@ -1,3 +1,4 @@
+import { inside } from "./model.js";
 import { trEn, isEnglish, decimal } from "./language.js";
 import { serverFetch } from "./serverMessages.js";
 // Boundary between the versioned API contract and the existing chart/table model.
@@ -16,6 +17,8 @@ export function displayMissionName(name) {
   if (!isEnglish() || typeof name !== "string") return name;
   const research = /^Sentetik araştırma \| (\d{4}-\d{2})$/.exec(name);
   if (research) return `Synthetic research | ${research[1]}`;
+  const pond = /^Sentetik gölet \| (\d{4}-\d{2})$/.exec(name);
+  if (pond) return `Synthetic pond | ${pond[1]}`;
   return name === "Kurulum kontrolu - sentetik"
     ? "Installation check - synthetic"
     : name;
@@ -137,7 +140,7 @@ export function sceneRecords(records, param) {
       Number.isFinite(r.x) &&
       Number.isFinite(r.z) &&
       Number.isFinite(r[param]) &&
-      (r.x / 43) ** 2 + (r.z / 25) ** 2 <= 1,
+      inside(r.x, r.z),
   );
 }
 export async function getAllPages(path, signal) {

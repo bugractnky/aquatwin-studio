@@ -1,19 +1,30 @@
 import { trEn, isEnglish, decimal } from "./language.js";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { wheelScrollsPage } from "./pageScroll.js";
 import {
-  STATIONS,
+  STATIONS as LOCAL_STATIONS,
   PARAMS,
-  inside,
   bottomAt,
   predict,
   dataColor,
   vesselPosition,
 } from "./model.js";
+import { DEPTH_SCALE, buildPond } from "./pond.js";
 import { BOAT_REACH, BOAT_TOP, WINCH_HEIGHT, boatHeading, buildBoat } from "./boat.js";
-const Z = 5;
+const Z = DEPTH_SCALE;
+// Records use z for north; the scene's z axis points south, so everything is turned here once.
+const toScene = (item) => ({ ...item, z: -item.z });
+const STATIONS = LOCAL_STATIONS.map(toScene);
+const bedAt = (x, z) => bottomAt(x, -z);
+const fromLocal = (records) => records.map((r) => ({ ...toScene(r), source: r }));
+// The middle of the outline, and where the camera stands when a view opens.
+const MIDDLE = [-4, -4];
+const TOP_LEFT = -14; // The top view leaves room for the note in the corner.
+const cameraStart = (view) => (view === "2d" ? [TOP_LEFT, 158, MIDDLE[1] + 0.01] : [50, 92, 88]);
+const cameraTarget = (view) => (view === "2d" ? [TOP_LEFT, 0, MIDDLE[1]] : [MIDDLE[0], -6, MIDDLE[1]]);
+const FARTHEST = 230;
 export default function Twin({
   mission,
   records,
@@ -39,10 +50,12 @@ export default function Twin({
     latest = useRef(),
     [error, setError] = useState(""),
     [hover, setHover] = useState(null);
+  const sceneRecords = useMemo(() => fromLocal(records), [records]),
+    sceneBaseline = useMemo(() => fromLocal(baseline), [baseline]);
   latest.current = {
     mission,
-    records,
-    baseline,
+    records: sceneRecords,
+    baseline: sceneBaseline,
     param,
     depth,
     selectedStation,
@@ -71,106 +84,51 @@ export default function Twin({
     el.appendChild(renderer.domElement);
     const scene = new THREE.Scene(),
       camera = new THREE.PerspectiveCamera(42, 1, 0.1, 400);
-    camera.position.set(64, 60, 78);
+    camera.position.set(...cameraStart(view));
     const controls = new OrbitControls(camera, renderer.domElement);
     const releaseWheel = wheelScrollsPage(el);
-    controls.target.set(0, -6, 0);
+    controls.target.set(...cameraTarget(view));
     controls.enableDamping = true;
     controls.minDistance = 28;
-    controls.maxDistance = 150;
+    controls.maxDistance = FARTHEST;
     controls.maxPolarAngle = Math.PI * 0.48;
     scene.add(new THREE.AmbientLight(0xffffff, 2));
     const sun = new THREE.DirectionalLight(0xffffff, 2.5);
     sun.position.set(20, 60, 30);
     scene.add(sun);
-    const grid = new THREE.GridHelper(120, 24, 0x78909c, 0xced8de);
-    grid.position.y = -25;
-    scene.add(grid);
-    const bottomVertices = [],
-      bottomColors = [];
-    for (let x = -42; x < 42; x += 3)
-      for (let z = -24; z < 24; z += 3) {
-        const corners = [
-          [x, z],
-          [x + 3, z],
-          [x + 3, z + 3],
-          [x, z + 3],
-        ];
-        if (!corners.every(([a, b]) => inside(a, b))) continue;
-        for (const index of [0, 1, 2, 0, 2, 3]) {
-          const [a, b] = corners[index];
-          bottomVertices.push(a, -bottomAt(a, b) * Z, b);
-          const c = new THREE.Color("#8da5a7");
-          bottomColors.push(c.r, c.g, c.b);
-        }
-      }
-    const bottomGeo = new THREE.BufferGeometry();
-    bottomGeo.setAttribute(
-      "position",
-      new THREE.Float32BufferAttribute(bottomVertices, 3),
-    );
-    bottomGeo.computeVertexNormals();
-    const bottom = new THREE.Mesh(
-      bottomGeo,
-      new THREE.MeshStandardMaterial({
-        color: "#a8b8b8",
-        side: THREE.DoubleSide,
-        transparent: true,
-        opacity: 0.3,
-        wireframe: true,
-      }),
-    );
-    scene.add(bottom);
-    const shape = new THREE.Shape();
-    shape.absellipse(0, 0, 43, 25, 0, Math.PI * 2, false, 0);
-    const surfaceGeo = new THREE.ShapeGeometry(shape, 80);
-    surfaceGeo.rotateX(Math.PI / 2);
-    const surface = new THREE.Mesh(
-      surfaceGeo,
-      new THREE.MeshBasicMaterial({
-        color: "#5295a8",
-        side: THREE.DoubleSide,
-        transparent: true,
-        opacity: 0.08,
-        depthWrite: false,
-      }),
-    );
-    scene.add(surface);
-    const rim = new THREE.LineLoop(
-      new THREE.BufferGeometry().setFromPoints(
-        Array.from({ length: 100 }, (_, i) => {
-          const a = (i / 100) * Math.PI * 2;
-          return new THREE.Vector3(43 * Math.cos(a), 0, 25 * Math.sin(a));
-        }),
-      ),
-      new THREE.LineBasicMaterial({ color: 0x478290 }),
-    );
-    scene.add(rim);
+    // Shore, bed and water are illustrations; measurements are drawn after them in true colour.
+    const pond = buildPond();
+    scene.add(pond.group);
+    const above = (mesh, order = 5) => {
+      mesh.renderOrder = order;
+      mesh.material.transparent = true;
+      return mesh;
+    };
     const route = new THREE.Line(
       new THREE.BufferGeometry().setFromPoints(
         STATIONS.map((s) => new THREE.Vector3(s.x, 0.15, s.z)),
       ),
       new THREE.LineDashedMaterial({
-        color: 0x738d98,
+        color: 0xffffff,
         dashSize: 1,
         gapSize: 1,
         transparent: true,
-        opacity: 0.7,
+        opacity: 0.85,
       }),
     );
     route.computeLineDistances();
-    scene.add(route);
+    scene.add(above(route, 3));
     const boat = buildBoat();
     scene.add(boat);
     const pod = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.45, 0.45, 1.4, 14),
+      new THREE.CylinderGeometry(0.7, 0.7, 2.1, 14),
       new THREE.MeshStandardMaterial({
         color: 0xf2b85c,
         metalness: 0.2,
         roughness: 0.5,
       }),
     );
-    scene.add(pod);
+    scene.add(above(pod));
     const cable = new THREE.Line(
       new THREE.BufferGeometry().setFromPoints([
         new THREE.Vector3(),
@@ -178,16 +136,16 @@ export default function Twin({
       ]),
       new THREE.LineBasicMaterial({ color: 0x546d78 }),
     );
-    scene.add(cable);
+    scene.add(above(cable));
     const stationMeshes = STATIONS.map((s) => {
       const m = new THREE.Mesh(
-        new THREE.TorusGeometry(1.2, 0.12, 8, 32),
-        new THREE.MeshBasicMaterial({ color: 0x2d727e }),
+        new THREE.TorusGeometry(2, 0.3, 8, 32),
+        new THREE.MeshBasicMaterial({ color: 0xffffff }),
       );
       m.rotation.x = -Math.PI / 2;
       m.position.set(s.x, 0.2, s.z);
       m.userData = { station: s.id };
-      scene.add(m);
+      scene.add(above(m, 4));
       return m;
     });
     const vertical = new THREE.Line(
@@ -196,12 +154,12 @@ export default function Twin({
         new THREE.Vector3(),
       ]),
       new THREE.LineDashedMaterial({
-        color: 0xb57818,
+        color: 0xffc861,
         dashSize: 0.6,
         gapSize: 0.5,
       }),
     );
-    scene.add(vertical);
+    scene.add(above(vertical));
     const sampleGroup = new THREE.Group(),
       fieldGroup = new THREE.Group();
     scene.add(sampleGroup, fieldGroup);
@@ -217,7 +175,7 @@ export default function Twin({
       raycaster.setFromCamera(mouse, camera);
       return raycaster.intersectObjects([
         ...sampleGroup.children,
-        ...stationMeshes,
+        ...stationMeshes.filter((m) => m.visible),
       ])[0];
     };
     const pointerdown = (e) => {
@@ -229,7 +187,7 @@ export default function Twin({
       const h = hitAt(e);
       if (h) {
         if (h.object.userData.record)
-          latest.current.onSelectRecord(h.object.userData.record);
+          latest.current.onSelectRecord(h.object.userData.record.source);
         else latest.current.onSelectStation(h.object.userData.station);
       }
     };
@@ -287,28 +245,24 @@ export default function Twin({
       const s = latest.current;
       if (lastTheme !== s.theme) {
         lastTheme = s.theme;
-        grid.material.forEach?.((m) =>
-          m.color.set(s.theme === "light" ? "#c8d5dc" : "#304553"),
-        );
-        if (!Array.isArray(grid.material))
-          grid.material.color.set(s.theme === "light" ? "#c8d5dc" : "#304553");
-        bottom.material.color.set(s.theme === "light" ? "#6f9297" : "#5b8a96");
-        cable.material.color.set(s.theme === "light" ? "#2b5265" : "#c8e2e6");
+        pond.paint(s.theme);
+        cable.material.color.set(s.theme === "light" ? "#123b4c" : "#dff3f6");
       }
       if (lastView !== s.view) {
         lastView = s.view;
         camera.position.set(
-          s.view === "2d" ? 0 : 64,
-          s.view === "2d" ? 110 : 60,
-          s.view === "2d" ? 0.01 : 78,
+          ...cameraStart(s.view),
         );
-        controls.target.set(0, s.view === "2d" ? 0 : -6, 0);
+        controls.target.set(...cameraTarget(s.view));
         controls.enableRotate = s.view !== "2d";
       }
+      pond.update(time, camera, s.reducedMotion);
+      const measuredHere = (id) => !s.monitoringOnly || s.records.some((r) => r.station === id);
+      stationMeshes.forEach((m) => { m.visible = measuredHere(m.userData.station); });
       route.visible = !s.monitoringOnly;
       boat.visible = !s.monitoringOnly;
       cable.visible = !s.monitoringOnly;
-      const v = vesselPosition(s.mission);
+      const v = toScene(vesselPosition(s.mission));
       boat.position.set(
         v.x,
         s.reducedMotion ? 0 : Math.sin(time * 0.0015) * 0.035,
@@ -334,7 +288,9 @@ export default function Twin({
         new THREE.Vector3(v.x, -s.mission.depth * Z, v.z),
       ]);
       const selected =
-        STATIONS.find((st) => st.id === s.selectedStation) || STATIONS[0];
+        STATIONS.find((st) => st.id === s.selectedStation) ||
+        s.records.filter((r) => r.station === s.selectedStation).map((r) => ({ x: r.x, z: r.z, bottom: bedAt(r.x, r.z) }))[0] ||
+        STATIONS[0];
       vertical.geometry.setFromPoints([
         new THREE.Vector3(selected.x, 0, selected.z),
         new THREE.Vector3(selected.x, -selected.bottom * Z, selected.z),
@@ -356,7 +312,7 @@ export default function Twin({
         clear(fieldGroup);
         stationMeshes.forEach((m) =>
           m.material.color.set(
-            m.userData.station === s.selectedStation ? "#b26b12" : "#327e8c",
+            m.userData.station === s.selectedStation ? "#ff9d2e" : "#ffffff",
           ),
         );
         s.records.forEach((r) => {
@@ -367,29 +323,40 @@ export default function Twin({
             r.quality === "ok"
               ? new THREE.SphereGeometry(
                   chosen
-                    ? 0.85
+                    ? 2
                     : Math.abs(r.depth - s.depth) < 0.6
-                      ? 0.65
-                      : 0.48,
-                  12,
-                  10,
+                      ? 1.65
+                      : 1.3,
+                  20,
+                  14,
                 )
-              : new THREE.OctahedronGeometry(0.8),
+              : new THREE.OctahedronGeometry(1.9),
             new THREE.MeshBasicMaterial({
               color,
-              transparent: false,
+              transparent: true,
               opacity: 1,
             }),
           );
+          mesh.renderOrder = 6;
           mesh.position.set(r.x, -r.depth * Z, r.z);
           mesh.userData = { record: r };
-          sampleGroup.add(mesh);
+          // A white edge keeps every value readable on the water; clicking it selects the same record.
+          const edge = new THREE.Mesh(
+            mesh.geometry.clone(),
+            new THREE.MeshBasicMaterial({ color: "#ffffff", side: THREE.BackSide, transparent: true }),
+          );
+          edge.scale.setScalar(1.25);
+          edge.position.copy(mesh.position);
+          edge.renderOrder = 5;
+          edge.userData = { record: r };
+          sampleGroup.add(mesh, edge);
           if (chosen) {
             const ring = new THREE.Mesh(
-              new THREE.TorusGeometry(1.15, 0.1, 8, 32),
-              new THREE.MeshBasicMaterial({ color: "#b4780f" }),
+              new THREE.TorusGeometry(3.1, 0.27, 8, 32),
+              new THREE.MeshBasicMaterial({ color: "#ff9d2e", transparent: true }),
             );
             ring.rotation.x = -Math.PI / 2;
+            ring.renderOrder = 6;
             ring.position.copy(mesh.position);
             ring.userData = { record: r };
             sampleGroup.add(ring);
@@ -421,11 +388,11 @@ export default function Twin({
             }
           };
           if (s.layer === "section") {
-            for (let x = -42; x < 42; x += 2.5)
+            for (let x = -55; x < 50; x += 2.5)
               for (let d = 0.1; d < 4.6; d += 0.2) {
                 if (
-                  bottomAt(x, selected.z) < d + 0.2 ||
-                  bottomAt(x + 2.5, selected.z) < d + 0.2
+                  bedAt(x, selected.z) < d + 0.2 ||
+                  bedAt(x + 2.5, selected.z) < d + 0.2
                 )
                   continue;
                 const p = predict(s.records, s.param, x, selected.z, d);
@@ -441,15 +408,15 @@ export default function Twin({
                   );
               }
           } else
-            for (let x = -42; x < 42; x += 2)
-              for (let z = -24; z < 24; z += 2) {
+            for (let x = -56; x < 50; x += 2)
+              for (let z = -58; z < 50; z += 2) {
                 if (
                   ![
                     [x, z],
                     [x + 2, z],
                     [x + 2, z + 2],
                     [x, z + 2],
-                  ].every(([a, b]) => bottomAt(a, b) >= s.depth)
+                  ].every(([a, b]) => bedAt(a, b) >= s.depth)
                 )
                   continue;
                 const p = predict(s.records, s.param, x + 1, z + 1, s.depth);
@@ -475,11 +442,12 @@ export default function Twin({
             new THREE.MeshBasicMaterial({
               vertexColors: true,
               side: THREE.DoubleSide,
-              transparent: false,
+              transparent: true,
               opacity: 1,
               depthWrite: true,
             }),
           );
+          m.renderOrder = 4;
           fieldGroup.add(m);
         }
       }
@@ -501,7 +469,7 @@ export default function Twin({
             node = nodes[i];
           if (node) {
             node.style.transform = `translate(${(p.x * 0.5 + 0.5) * width}px,${(-p.y * 0.5 + 0.5) * height}px) translate(-50%,-100%)`;
-            node.style.visibility = p.z > 1 ? "hidden" : "visible";
+            node.style.visibility = p.z > 1 || !measuredHere(st.id) ? "hidden" : "visible";
           }
         });
         // The surface label moves aside when the boat is at the selected station.
@@ -584,15 +552,13 @@ export default function Twin({
         sph.radius = Math.max(28, sph.radius * 0.85);
         break;
       case "out":
-        sph.radius = Math.min(150, sph.radius * 1.15);
+        sph.radius = Math.min(FARTHEST, sph.radius * 1.15);
         break;
       default:
         camera.position.set(
-          view === "2d" ? 0 : 64,
-          view === "2d" ? 110 : 60,
-          view === "2d" ? 0.01 : 78,
+          ...cameraStart(view),
         );
-        controls.target.set(0, view === "2d" ? 0 : -6, 0);
+        controls.target.set(...cameraTarget(view));
         controls.update();
         return;
     }
@@ -633,15 +599,13 @@ export default function Twin({
         <strong>N</strong>
       </div>
       <div className="scene-note">
-        {trEn("Şematik batimetri · derinlik 5× abartılı", "Schematic bathymetry · depth exaggerated 5×")}
+        {trEn("Kıyı şekli uydu görüntüsünden, yaklaşık", "Shore outline from a satellite image, approximate")}
         <br />
-        {trEn("Yerel metre koordinatları · gerçek gölet haritası değil", "Local metre coordinates · not an actual pond map")}
-        {!monitoringOnly && (
-          <>
-            <br />
-            {trEn("Bot temsilîdir · ölçekli değil", "Illustrative boat · not to scale")}
-          </>
-        )}
+        {trEn(`Dip temsilî, derinlik ölçülmedi · ${Z}× abartılı`, `Illustrative bed, depth not measured · exaggerated ${Z}×`)}
+        <br />
+        {monitoringOnly
+          ? trEn("Bitkiler temsilî", "Plants are illustrative")
+          : trEn("Bot, bitkiler ve istasyonlar temsilî", "Boat, plants and stations are illustrative")}
       </div>
       {hover && (
         <div className="scene-tooltip">

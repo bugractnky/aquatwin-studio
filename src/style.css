@@ -10,42 +10,50 @@
   font-size: 16px;
   line-height: 1.5;
   color-scheme: light;
-  --bg: #f1f5f7;
+  --bg: #eaf5f8;
   --surface: #ffffff;
-  --surface-alt: #eaf1f4;
-  --text: #172c3b;
-  --muted: #4c6373;
-  --line: #c5d2da;
-  --accent: #126875;
-  --accent-bg: #e0f0f1;
+  --surface-alt: #f6f1e4;
+  --text: #15323d;
+  --muted: #4a626b;
+  --line: #d5e0de;
+  --accent: #0a6f9c;
+  --accent-bg: #d8eff8;
   --accent-ink: #ffffff;
   --warning: #854b08;
   --warning-bg: #fff3dc;
   --error: #a52b24;
   --error-bg: #fff0ec;
-  --success: #216347;
-  --success-bg: #e7f3ec;
+  --success: #2a6b3c;
+  --success-bg: #e4f3e2;
   --focus: #005eaa;
-  --shadow: 0 12px 35px #243c4c0c;
+  --tint-water: #dff2f9;
+  --tint-plant: #e6f4e1;
+  --tint-sand: #fbf0d6;
+  --sky: linear-gradient(180deg, #cfeaf6, #eff7ee);
+  --shadow: 0 10px 30px #1b5c7412;
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0d1822;
-  --surface: #152530;
-  --surface-alt: #1d3341;
-  --text: #edf4f8;
-  --muted: #b3c7d3;
-  --line: #486372;
-  --accent: #8ad9dc;
-  --accent-bg: #203d49;
-  --accent-ink: #102c37;
+  --bg: #0b1d26;
+  --surface: #12303b;
+  --surface-alt: #1c3d45;
+  --text: #eef8f8;
+  --muted: #b4ced3;
+  --line: #3b626b;
+  --accent: #7fd6f2;
+  --accent-bg: #174a5e;
+  --accent-ink: #0a2a38;
   --warning: #f7d391;
   --warning-bg: #3b3020;
   --error: #ffc0b6;
   --error-bg: #422a2a;
-  --success: #a5dfba;
-  --success-bg: #203b33;
+  --success: #a9e3b0;
+  --success-bg: #1f4637;
   --focus: #c0e5ff;
+  --tint-water: #15404f;
+  --tint-plant: #1d4238;
+  --tint-sand: #40391f;
+  --sky: linear-gradient(180deg, #0d2836, #15343a);
   --shadow: none;
 }
 * {
@@ -706,12 +714,9 @@ input[type="range"] {
 .scene-area {
   height: 410px;
   position: relative;
-  background: linear-gradient(145deg, #f0f5f7, #e0ebef);
+  background: var(--sky);
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
-}
-:root[data-theme="dark"] .scene-area {
-  background: radial-gradient(ellipse at 50% 50%, #183847, #10212e);
 }
 .scene-shell,
 .webgl-host {
@@ -2481,7 +2486,7 @@ main.api-pages { padding-top: 22px; }
 .scene-invite { display: grid; justify-items: center; align-content: center; gap: 12px; min-height: 340px; padding: 32px 24px; text-align: center; }
 .scene-invite > svg { color: var(--accent); }
 .scene-invite p { max-width: 470px; margin: 0 0 6px; }
-.api-scene .scene-shell { position: relative; inset: auto; overflow: hidden; height: 440px; background: var(--surface-alt); }
+.api-scene .scene-shell { position: relative; inset: auto; overflow: hidden; height: 440px; background: var(--sky); }
 .scene-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; padding: 16px 22px; }
 .scene-legend .caption { flex: 1 1 260px; }
 
@@ -2679,3 +2684,16 @@ main.api-pages { padding-top: 22px; }
   .live-page .scene-toolbar .follow-btn { width: auto; }
   .live-page .scene-area { height: clamp(300px, calc(100vh - 400px), 410px); }
 }
+
+/* Water and nature theme: soft shapes, sand and leaf tints next to the blue. */
+.panel, .metric, .shortcuts > button { border-radius: 18px; }
+.metric { border-color: transparent; }
+.metrics-row > .metric:nth-child(3n + 1) { background: var(--tint-water); }
+.metrics-row > .metric:nth-child(3n + 2) { background: var(--tint-plant); }
+.metrics-row > .metric:nth-child(3n) { background: var(--tint-sand); }
+.metrics-row > .metric.metric-warning { border-color: var(--warning); background: var(--warning-bg); }
+.btn, .icon-btn, select, input[type="search"], input[type="number"] { border-radius: 12px; }
+.sidebar nav button, .workspace, .nav-setting { border-radius: 14px; }
+.segmented { border-radius: 13px; }
+.segmented > button { border-radius: 10px; }
+.chip { border-radius: 9px; }
