@@ -2663,3 +2663,19 @@ main.api-pages { padding-top: 22px; }
   .header-actions .demo-badge { order: 1; width: 100%; }
   .header-actions .btn, .language-picker { font-size: 13px; padding-inline: 8px; }
 }
+
+/* Short laptop screens: the pond with the boat must be visible without scrolling. */
+@media (min-width: 1081px) and (max-height: 900px) {
+  .live-page { padding-top: 16px; }
+  .live-page .page-intro { align-items: center; margin-bottom: 12px; }
+  .live-page .eyebrow, .live-page .page-intro p { display: none; }
+  .live-page .metrics-row { margin-bottom: 14px; }
+  .live-page .metric { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; padding: 8px 14px; }
+  .live-page .metric > strong { grid-column: 2; grid-row: 1 / span 2; margin: 0; font-size: 24px; }
+  .live-page .twin-panel .panel-head { padding: 10px 18px; }
+  .live-page .scene-toolbar { padding: 0 18px 10px; }
+  .live-page .scene-toolbar > label { flex-direction: row; align-items: center; }
+  .live-page .scene-toolbar > label:nth-child(2) { width: auto; white-space: nowrap; }
+  .live-page .scene-toolbar .follow-btn { width: auto; }
+  .live-page .scene-area { height: clamp(300px, calc(100vh - 400px), 410px); }
+}

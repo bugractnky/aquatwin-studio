@@ -1,6 +1,6 @@
 # API ölçümlerinde yerel koordinat analizi
 
-API çalışma alanındaki **Analiz** sayfası backend'de `POST /api/v1/analysis` çağırır. Bu salt-okuma hesaplama kalıcı ölçüm yazmaz. Demo state'i kullanılmaz. Algoritma sürümü `idw-local-v1`.
+**Kayıtlı veriler** alanındaki **Analiz** sayfası backend'de `POST /api/v1/analysis` çağırır. Bu salt-okuma hesaplama kalıcı ölçüm yazmaz. Demo state'i kullanılmaz. Algoritma sürümü `idw-local-v1`.
 
 Açık seçimler: tek mission UUID, parametre, yerel metre referans kimliği, dahilî UTC başlangıç/bitiş (opsiyonel), depth_scale>0 (≤100), IDW power 1–4, radius_m>0 (≤100000), en fazla 200 sorgu noktası x_m/north_m/depth_m. UI zamanları yerel girip UTC gönderir; boş zaman bütün seçili görevdir. Varsayılan derinlik mesafe çarpanı 1, kuvvet 2, yarıçap 20 m: kullanıcı tarafından değiştirilebilir yazılım tercihleri; saha kalibrasyonu değildir. Demo'nun 8× çarpanı otomatik taşınmadı.
 

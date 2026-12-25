@@ -2,6 +2,7 @@ import { trEn, isEnglish } from "./language.js";
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { wheelScrollsPage } from "./pageScroll.js";
 import { Focus, Minus, Plus, RotateCcw, RotateCw } from "lucide-react";
 import { dataColor, PARAMS } from "./model.js";
 import { depthExaggeration } from "./research.js";
@@ -25,6 +26,7 @@ export default function ResearchTwin({
   model = "gp",
   uncertainty = false,
   maxStd = 0,
+  range = null,
   theme = "light",
 }) {
   const host = useRef(null);
@@ -78,6 +80,7 @@ export default function ResearchTwin({
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 1000);
     const controls = new OrbitControls(camera, canvas);
+    const releaseWheel = wheelScrollsPage(element);
     controls.enableDamping = false;
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
@@ -179,6 +182,7 @@ export default function ResearchTwin({
     return () => {
       engine.current = null;
       observer.disconnect();
+      releaseWheel();
       controls.removeEventListener("change", render);
       controls.removeEventListener("start", started);
       controls.dispose();
@@ -228,7 +232,7 @@ export default function ResearchTwin({
       scale,
     ]);
     for (const point of points) {
-      const sample = new THREE.Mesh(sphere, material(dataColor(point.value, parameter), 1));
+      const sample = new THREE.Mesh(sphere, material(dataColor(point.value, parameter, { range }), 1));
       sample.position.copy(position(point));
       sample.renderOrder = 3;
       sample.userData.hover = { measured: true, point };
@@ -253,7 +257,7 @@ export default function ResearchTwin({
       const value = uncertainty
         ? palette.min + (maxStd > 0 ? estimate.std / maxStd : 0) * (palette.max - palette.min)
         : estimate.value;
-      const cell = new THREE.Mesh(box, material(dataColor(value, parameter), 0.36));
+      const cell = new THREE.Mesh(box, material(dataColor(value, parameter, { range }), 0.36));
       cell.position.copy(position(point));
       cell.userData.hover = { measured: false, point };
       content.add(cell);
@@ -316,7 +320,7 @@ export default function ResearchTwin({
       });
       for (const item of disposable) item.dispose();
     };
-  }, [points, cells, bounds, predictions, palette, parameter, model, uncertainty, maxStd, theme, exaggeration, english, usable]);
+  }, [points, cells, bounds, predictions, palette, parameter, model, uncertainty, maxStd, range, theme, exaggeration, english, usable]);
 
   function keyboard(event) {
     const actions = {
@@ -359,7 +363,7 @@ export default function ResearchTwin({
           <span>{hover.measured ? trEn("Ölçüm", "Observation") : trEn("Model tahmini", "Model estimate")} · {number(hover.point.depth_m)} {trEn("m derinlik", "m deep")}</span>
           <span>{trEn("Doğu", "East")} {number(hover.point.x_m)} m · {trEn("Kuzey", "North")} {number(hover.point.north_m)} m</span>
         </div>}
-        {!hover && <p className="research-hint">{trEn("Döndürmek için sürükleyin · değeri görmek için bir noktanın üzerine gelin veya dokunun", "Drag to rotate · hover over or tap a point to see its value")}</p>}
+        {!hover && <p className="research-hint">{trEn("Döndürmek için sürükleyin · yakınlaştırmak için Ctrl + tekerlek · değer için bir noktaya gelin veya dokunun", "Drag to rotate · Ctrl + wheel to zoom · hover over or tap a point for its value")}</p>}
         {exaggeration > 1 && <span className="chip research-exaggeration">{isEnglish() ? `Depth drawn ${exaggeration}× larger` : `Derinlik ${exaggeration}× büyütülmüş`}</span>}
       </div>
       <p id={helpId} className="sr-only">

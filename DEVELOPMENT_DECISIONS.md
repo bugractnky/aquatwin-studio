@@ -155,3 +155,11 @@ The demo and API workspace share a language setting in localStorage under aquatw
 - Cihaz ölçümleri telemetriyle aynı 30 saniyelik saat payını kullanır ve şematik demo koordinatı taşıyamaz. Örnek veri aracı bütün bir takvim yılını üretebildiği için sentetik görevlerde ileri tarih serbesttir.
 - Saklanamayan metin 500 yerine 422, ASCII olmayan anahtar 401, ASCII olmayan CSRF değeri 403 alır.
 - Doğrulama: 91 backend ve 35 frontend testi, üretim derlemesi ve 10 Playwright senaryosu yerelde geçti. Gerçek cihazla denenmedi.
+
+### 2026-12-25 — Arayüz kullanım düzeltmeleri
+
+- 3D görünümlerin üstünde fare tekerleği sayfayı kaydırır; yakınlaştırma Ctrl + tekerlek, iki parmak veya düğmelerledir (`src/pageScroll.js`).
+- Yüksekliği 900 pikselin altındaki geniş ekranlarda demo ve 4D sayfaları sıkışık düzen kullanır: bot ve 4D Oynat düğmesi kaydırmadan görünür.
+- 4D renkleri varsayılan olarak bütün dönemlerde aynı ölçeği kullanır. İsteğe bağlı "Bu dönem" ölçeği dönem içi farkı gösterir; dönemler arası karşılaştırma için kullanılamayacağı ekranda yazar.
+- Arayüzde "API çalışma alanı" yerine "Kayıtlı veriler" denir; kaynak ve davranış aynıdır. Eski kayıtlardaki "API çalışma alanı" bu alandır.
+- Doğrulama: 37 frontend ve 91 backend testi, üretim derlemesi ve 10 Playwright senaryosu yerelde geçti. Gerçek kullanıcıyla denenmedi.

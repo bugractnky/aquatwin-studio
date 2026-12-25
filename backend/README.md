@@ -50,7 +50,7 @@ python backend/send_sample.py --mission first-api-session --count 3
 
 Üç sentetik ölçüm, sıcaklık/pH/DO ile gönderilir. EC bilerek yoktur. Aynı komut tekrarında 200 dönmeli; kayıt sayısı artmamalıdır. Görev adını değiştirerek ayrı görev oluşturun. Fixture zamanları sabittir; bu program canlı telemetri simülatörü değildir.
 
-Frontend ayrı terminalde `npm ci` ve `npm run dev` ile açılır. **API çalışma alanı** düğmesine basın; en son kaydedilen görev açılır, başka görevi üstteki **Görev** listesinden seçin. Vite `/api` isteklerini varsayılan olarak `127.0.0.1:8000` adresine aktarır. Farklı API için Vite başlatılırken `AQUATWIN_API_PROXY_TARGET` ayarlanabilir. Production build için `/api` reverse proxy ayrıca gereklidir; API modu statik dosya hostinginde tek başına çalışmaz.
+Frontend ayrı terminalde `npm ci` ve `npm run dev` ile açılır. **Kayıtlı veriler** düğmesine basın; en son kaydedilen görev açılır, başka görevi üstteki **Görev** listesinden seçin. Vite `/api` isteklerini varsayılan olarak `127.0.0.1:8000` adresine aktarır. Farklı API için Vite başlatılırken `AQUATWIN_API_PROXY_TARGET` ayarlanabilir. Production build için `/api` reverse proxy ayrıca gereklidir; API modu statik dosya hostinginde tek başına çalışmaz.
 
 ## Test
 
@@ -77,7 +77,7 @@ Planlama E2E senaryoları için ayrı E2E API/veritabanı kullanın ve `E2E_OPER
 
 ## Telemetri ve görev olayları
 
-Migration 003 API yeniden başlatılınca uygulanır. Ölçüm sözleşmesi değişmez. Yeni POST `/api/v1/telemetry` ve `/api/v1/events` mevcut ingest token'ını ister. Son snapshot ve olaylar API çalışma alanında görev bazında görüntülenir. [Sözleşme ve sıralama kuralları](../docs/TELEMETRY_CONTRACT.md).
+Migration 003 API yeniden başlatılınca uygulanır. Ölçüm sözleşmesi değişmez. Yeni POST `/api/v1/telemetry` ve `/api/v1/events` mevcut ingest token'ını ister. Son snapshot ve olaylar **Kayıtlı veriler** alanında görev bazında görüntülenir. [Sözleşme ve sıralama kuralları](../docs/TELEMETRY_CONTRACT.md).
 
 Yerel API ile aynı token ortamda yüklüyken tek seferlik sentetik örnek:
 

@@ -335,7 +335,7 @@ export default function App({ onLanguage, onOpenApi }) {
         actions={
           <>
             <button className="btn" onClick={() => onOpenApi()}>
-              {trEn("API çalışma alanı", "API workspace")}
+              {trEn("Kayıtlı veriler", "Saved data")}
             </button>
             <span className="demo-badge">{trEn("SENTETİK VERİ", "SYNTHETIC DATA")}</span>
           </>
@@ -373,7 +373,7 @@ export default function App({ onLanguage, onOpenApi }) {
             </span>
           </div>
         </div>
-        <main id="main-content" tabIndex="-1">
+        <main id="main-content" tabIndex="-1" className={page === "live" ? "live-page" : undefined}>
           <div className="page-intro">
             <div>
               <div className="eyebrow">
@@ -837,7 +837,7 @@ export default function App({ onLanguage, onOpenApi }) {
                         role="group"
                         aria-label={trEn("Kamera kontrolleri", "Camera controls")}
                       >
-                        <span>{trEn("Kamera", "Camera")}</span>
+                        <span>{trEn("Kamera", "Camera")} · <small>{trEn("Ctrl + tekerlek yakınlaştırır", "Ctrl + wheel zooms")}</small></span>
                         {[
                           ["left", ArrowLeft, trEn("Sola döndür", "Rotate left")],
                           ["right", ArrowRight, trEn("Sağa döndür", "Rotate right")],

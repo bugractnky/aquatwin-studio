@@ -142,6 +142,14 @@ export function slicePredictions(predictions, depth) {
   return predictions.filter((p) => Math.abs(p.depth_m - Number(depth)) < 1e-6);
 }
 
+// Lowest and highest value drawn for one period, or null when a scale of its own would mean nothing.
+export function periodRange(analysis, model) {
+  const drawn = (analysis?.predictions || []).filter((p) => ["interpolated", "gp_estimate"].includes(p[model]?.kind));
+  const values = [...(analysis?.observations || []).map((o) => o.value), ...drawn.map((p) => p[model].value)].filter(Number.isFinite);
+  const min = Math.min(...values), max = Math.max(...values);
+  return max - min > 1e-6 ? [min, max] : null;
+}
+
 export function researchDownload(result) {
   return JSON.stringify({ exported_at: new Date().toISOString(), ...result }, null, 2);
 }

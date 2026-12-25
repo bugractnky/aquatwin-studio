@@ -59,10 +59,10 @@ test("external measurement persists and appears in the shared table and 3D works
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
   await page
-    .getByRole("button", { name: "API çalışma alanı", exact: true })
+    .getByRole("button", { name: "Kayıtlı veriler", exact: true })
     .click();
   await expect(
-    page.getByRole("heading", { name: "API çalışma alanı", exact: true }),
+    page.getByRole("heading", { name: "Kayıtlı veriler", exact: true }),
   ).toBeVisible();
   await page
     .getByRole("combobox", { name: "Görev", exact: true })
@@ -145,7 +145,7 @@ test("external measurement persists and appears in the shared table and 3D works
   });
   await page.getByRole("button", { name: "Sentetik demoya dön" }).click();
   await expect(
-    page.getByRole("button", { name: "API çalışma alanı", exact: true }),
+    page.getByRole("button", { name: "Kayıtlı veriler", exact: true }),
   ).toBeVisible();
   expect(errors).toEqual([]);
 });
