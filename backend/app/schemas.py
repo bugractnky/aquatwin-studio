@@ -6,8 +6,8 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, FiniteFloat, m
 
 Name = Annotated[str, Field(min_length=1, max_length=120, pattern=r'\S')]
 Source = Literal['simulated', 'device']
-ParameterName = Literal['temp', 'ph', 'do', 'ec', 'turb']
-UNITS = {'temp': 'degC', 'ph': '1', 'do': 'mg/L', 'ec': 'uS/cm', 'turb': 'NTU'}
+ParameterName = Literal['temp', 'ph', 'do', 'ec']
+UNITS = {'temp': 'degC', 'ph': '1', 'do': 'mg/L', 'ec': 'uS/cm'}
 
 
 class StrictModel(BaseModel):
@@ -58,7 +58,7 @@ def check_units(parameters):
 
 class RawSample(StrictModel):
     offset_s: Annotated[FiniteFloat, Field(ge=0)]
-    parameters: dict[ParameterName, Parameter] = Field(min_length=1, max_length=5)
+    parameters: dict[ParameterName, Parameter] = Field(min_length=1, max_length=4)
     _units = field_validator('parameters')(check_units)
 
 
@@ -73,7 +73,7 @@ class MeasurementIn(StrictModel):
     target_depth_m: Annotated[FiniteFloat, Field(ge=0)]
     actual_depth_m: Annotated[FiniteFloat, Field(ge=0)]
     position: Position
-    parameters: dict[ParameterName, Parameter] = Field(min_length=1, max_length=5)
+    parameters: dict[ParameterName, Parameter] = Field(min_length=1, max_length=4)
     quality: Literal['unreviewed', 'valid', 'unstable', 'invalid']
     quality_reason: Annotated[str, Field(min_length=1, max_length=1000, pattern=r'\S')]
     calibration_id: Name | None = None

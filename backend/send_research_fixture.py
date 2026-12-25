@@ -61,8 +61,6 @@ def build_fixture(year=2026, months=12):
                     "ph": 7.8 + 0.1 * seasonal - 0.02 * depth + 0.0007 * north,
                     "do": 9.4 - 0.6 * depth - 0.8 * seasonal + 0.006 * north + 0.004 * x,
                     "ec": 650 + 35 * seasonal + x + 0.5 * depth,
-                    "turb": 5 + 1.5 * math.cos(2 * math.pi * month / 12)
-                    + 0.04 * x + 0.015 * north + 0.35 * depth,
                 }
                 outlier = month == 1 and station_id == "R05" and depth == 3
                 if outlier:
@@ -75,7 +73,7 @@ def build_fixture(year=2026, months=12):
                     for key, value in values.items()
                 }
                 # Symmetric offsets preserve the aggregate mean for every parameter.
-                amplitudes = {"temp": 0.1, "ph": 0.01, "do": 0.1, "ec": 1, "turb": 0.1}
+                amplitudes = {"temp": 0.1, "ph": 0.01, "do": 0.1, "ec": 1}
                 raw = [
                     dict(
                         offset_s=index,

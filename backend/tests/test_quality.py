@@ -3,6 +3,8 @@ from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 import pytest
 from send_sample import sample
+from psycopg.types.json import Jsonb
+from app.db import connect
 from app.quality import raw_summary
 from test_api import client, headers, mission
 from test_plans import operator_settings, login
@@ -133,3 +135,33 @@ def test_no_threshold_or_missing_raw_does_not_invent_stability():
         ]
         == "insufficient"
     )
+
+
+def test_stored_turbidity_stays_readable_but_is_no_longer_accepted(
+    client, headers, operator_settings
+):
+    old = measured(client, headers)
+    turbidity = {"value": 5, "unit": "NTU", "sensor_id": "OLD-TURB"}
+    old["parameters"]["turb"] = turbidity
+    for item in old["raw_samples"]:
+        item["parameters"]["turb"] = turbidity
+    new = {**old, "id": str(uuid4())}
+    assert (
+        client.post("/api/v1/measurements", json=new, headers=headers).status_code
+        == 422
+    )
+    # Records stored before the change keep their original content.
+    with connect() as conn:
+        conn.execute(
+            "UPDATE measurements SET payload=%s WHERE id=%s", (Jsonb(old), old["id"])
+        )
+    items = client.get(f"/api/v1/measurements?mission_id={old['mission_id']}").json()
+    assert items["items"][0]["parameters"]["turb"] == turbidity
+    url = f"/api/v1/measurements/{old['id']}/quality"
+    assert client.get(url).status_code == 200
+    body = assessment(old)
+    csrf = login(client)
+    assert client.put(url, json=body, headers=csrf).status_code == 422
+    body["parameters"].pop("turb")
+    saved = client.put(url, json=body, headers=csrf)
+    assert saved.status_code == 200 and saved.json()["revision"] == 1

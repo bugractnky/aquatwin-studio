@@ -136,3 +136,15 @@ The demo and API workspace share a language setting in localStorage under aquatw
 - API sayfalarında gösterilen saatler TRT'dir; 4D dönemleri UTC takvim aralıkları olduğu için UTC kalır. Tek "Yenile" düğmesi cihaz ve plan sayfalarını da yeniler. Projenin kendi sentetik notları Türkçe gösterilir; özgün metin kayıtta değişmez.
 - Kalite formunda gerekçe yalnız karar verilen parametrede istenir. "İncelenmedi" bırakılan parametre için sunucunun zorunlu gerekçe alanına "Değerlendirilmedi" yazılır. Kalite ve kalibrasyon kaydı onay iletisi gösterir; plan hatası görünür alana getirilir.
 - Doğrulama: 34 frontend birim testi, üretim derlemesi ve 10 Playwright senaryosu (biri harici simülatör) geçti. Temsilî kullanıcı ve donanım testi yapılmadı; CI çalışmadı.
+
+### 2026-12-25 — Bulanıklık kapsamdan çıkarıldı
+
+- Gölet suyu önceden arıtıldığı için ekip bulanıklığı kapsamdan çıkardı. Sıcaklık, pH, çözünmüş oksijen ve EC kalır.
+- Arayüz, CSV, API sözleşmesi ve sentetik örnek veri `turb` içermez; API yeni `turb` değerini 422 ile reddeder.
+- Saklanan kayıtlar silinmez veya değiştirilmez. Eski sentetik kayıtların özgün içeriğinde `turb` kalır; ekranlar bu değeri atlar ve kayıtlar açılıp değerlendirilebilir.
+- Doğrulama: 35 frontend ve 82 backend testi, üretim derlemesi ve 10 Playwright senaryosu yerelde geçti. `turb` içeren 180 eski sentetik kayıtla sayfalar açıldı ve bir kayıt değerlendirildi; saklanan içerik değişmedi. Gerçek cihazla denenmedi.
+
+### 2026-12-25 — Demo sahnesinde bot modeli
+
+- Demo 3D/2D sahnesindeki küçük bot işareti, çift gövdeli ve vinçli temsilî bir modelle değiştirildi (`src/boat.js`). Model ölçekli değildir ve donanım tasarımını göstermez; sahnede bu yazar.
+- İstasyon ve "0 m" etiketleri botu örtmeyecek yere kayar. API çalışma alanında konum telemetrisi olmadığı için bot gösterilmez.

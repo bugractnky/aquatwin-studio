@@ -48,7 +48,7 @@ set +a
 python backend/send_sample.py --mission first-api-session --count 3
 ```
 
-Üç sentetik ölçüm, sıcaklık/pH/DO ile gönderilir. EC ve bulanıklık bilerek yoktur. Aynı komut tekrarında 200 dönmeli; kayıt sayısı artmamalıdır. Görev adını değiştirerek ayrı görev oluşturun. Fixture zamanları sabittir; bu program canlı telemetri simülatörü değildir.
+Üç sentetik ölçüm, sıcaklık/pH/DO ile gönderilir. EC bilerek yoktur. Aynı komut tekrarında 200 dönmeli; kayıt sayısı artmamalıdır. Görev adını değiştirerek ayrı görev oluşturun. Fixture zamanları sabittir; bu program canlı telemetri simülatörü değildir.
 
 Frontend ayrı terminalde `npm ci` ve `npm run dev` ile açılır. **API çalışma alanı** düğmesine basın; en son kaydedilen görev açılır, başka görevi üstteki **Görev** listesinden seçin. Vite `/api` isteklerini varsayılan olarak `127.0.0.1:8000` adresine aktarır. Farklı API için Vite başlatılırken `AQUATWIN_API_PROXY_TARGET` ayarlanabilir. Production build için `/api` reverse proxy ayrıca gereklidir; API modu statik dosya hostinginde tek başına çalışmaz.
 
@@ -97,4 +97,4 @@ Tekrarlanabilir kurulum ve tek komut unit/build/backend/E2E doğrulama: [TEAM_SE
 
 `POST /api/v1/research` IDW/GP karşılaştırması, model SD/aralıkları, CV, uyuşmazlık adayları ve beklenen varyans azaltımı önerilerini; `/research/timeline` gözlenen UTC dönemlerini sağlar. Yeni NumPy bağımlılığı kilitli requirements içinde bulunur. Açık orijinle WGS84 yerel metre dönüşümü desteklenir; gerçek kıyı/batimetri uydurulmaz. Ayrıntılar: [RESEARCH_API.md](../docs/RESEARCH_API.md).
 
-`python backend/send_research_fixture.py --months 12` aynı ingest token ile 12 aylık/180 ölçümlük açıkça sentetik veriyi API'ye gönderir. Aynı yıl/aylar tekrarında UUID ve içerik korunur. API'ye yazmadan incelemek için `--generate-only --output .aquatwin/research-fixture.json` kullanın. Bu veri bir saha yılı değildir. Yerel Compose veritabanının yeni arşivini `python scripts/backup.py` ile oluşturun; mevcut arşiv üzerine yazılmaz. Otomatik bir yedekleme takvimi veya internet yayını kurulmaz.
+`python backend/send_research_fixture.py --months 12` aynı ingest token ile 12 aylık/180 ölçümlük açıkça sentetik veriyi API'ye gönderir. Aynı yıl/aylar tekrarında UUID ve içerik korunur. 2026-12-25 öncesinde yüklenen örnek veri bulanıklık da içerir; o veritabanına yeniden gönderim 409 ile durur ve eski kayıtları değiştirmez. API'ye yazmadan incelemek için `--generate-only --output .aquatwin/research-fixture.json` kullanın. Bu veri bir saha yılı değildir. Yerel Compose veritabanının yeni arşivini `python scripts/backup.py` ile oluşturun; mevcut arşiv üzerine yazılmaz. Otomatik bir yedekleme takvimi veya internet yayını kurulmaz.

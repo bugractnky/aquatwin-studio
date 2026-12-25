@@ -31,7 +31,7 @@ def test_full_year_has_contract_valid_repeated_sites_and_no_fictitious_gps_or_ca
         assert packet.position.reference_id == "research-fixture-v1"
         assert packet.position.latitude is None and packet.position.longitude is None
         assert packet.calibration_id is None
-        assert set(packet.parameters) == {"temp", "ph", "do", "ec", "turb"}
+        assert set(packet.parameters) == {"temp", "ph", "do", "ec"}
         for name, aggregate in packet.parameters.items():
             assert statistics.mean(raw.parameters[name].value for raw in packet.raw_samples) == pytest.approx(aggregate.value, abs=1e-6)
 

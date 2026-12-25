@@ -446,7 +446,6 @@ export function RecordsTable({
     ["ph", "pH"],
     ["do", "DO"],
     ["ec", trEn("İletkenlik", "Conductivity")],
-    ["turb", trEn("Bulanıklık", "Turbidity")],
     ["quality", trEn("Kalite", "Quality")],
   ];
   return (
@@ -584,7 +583,6 @@ export function RecordsTable({
                 <td>{formatReading(r.ph, 2)}</td>
                 <td>{formatReading(r.do, 2, "mg/L")}</td>
                 <td>{formatReading(r.ec, 0, "µS/cm")}</td>
-                <td>{formatReading(r.turb, 1, "NTU")}</td>
                 <td>
                   <Badge quality={r.quality} />
                 </td>

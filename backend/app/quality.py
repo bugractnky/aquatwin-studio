@@ -66,7 +66,7 @@ class Assessment(StrictModel):
 class ReviewIn(StrictModel):
     expected_revision: Annotated[int, Field(strict=True, ge=0)]
     recorded_by: Name
-    parameters: dict[ParameterName, Assessment] = Field(min_length=1, max_length=5)
+    parameters: dict[ParameterName, Assessment] = Field(min_length=1, max_length=4)
 
 
 def raw_summary(packet, parameter, thresholds=None):
@@ -233,7 +233,8 @@ def get_quality(measurement_id: UUID):
 def review(measurement_id: UUID, body: ReviewIn):
     with connect() as conn:
         packet = measurement(conn, measurement_id, True)
-        if set(body.parameters) != set(packet["parameters"]):
+        # Older packets can hold parameters that are no longer supported.
+        if set(body.parameters) != set(packet["parameters"]) & set(UNITS):
             raise HTTPException(
                 422, "Review must cover exactly the measured parameters"
             )

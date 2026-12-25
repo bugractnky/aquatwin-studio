@@ -11,6 +11,7 @@ import {
   dataColor,
   vesselPosition,
 } from "./model.js";
+import { BOAT_REACH, BOAT_TOP, WINCH_HEIGHT, boatHeading, buildBoat } from "./boat.js";
 const Z = 5;
 export default function Twin({
   mission,
@@ -157,27 +158,7 @@ export default function Twin({
     );
     route.computeLineDistances();
     scene.add(route);
-    const boat = new THREE.Group();
-    for (const x of [-1.2, 1.2]) {
-      const h = new THREE.Mesh(
-        new THREE.BoxGeometry(0.9, 0.7, 4.4),
-        new THREE.MeshStandardMaterial({ color: 0xf4f7f9 }),
-      );
-      h.position.set(x, 0.6, 0);
-      boat.add(h);
-    }
-    const deck = new THREE.Mesh(
-      new THREE.BoxGeometry(3.1, 0.5, 2.6),
-      new THREE.MeshStandardMaterial({ color: 0x136a7c }),
-    );
-    deck.position.y = 1;
-    boat.add(deck);
-    const mast = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.06, 0.06, 2.3),
-      new THREE.MeshStandardMaterial({ color: 0x344c5b }),
-    );
-    mast.position.set(0, 2, -0.5);
-    boat.add(mast);
+    const boat = buildBoat();
     scene.add(boat);
     const pod = new THREE.Mesh(
       new THREE.CylinderGeometry(0.45, 0.45, 1.4, 14),
@@ -290,6 +271,7 @@ export default function Twin({
     let signature = "",
       lastView,
       lastTheme,
+      lastHeading,
       raf;
     function clear(group) {
       while (group.children.length) {
@@ -330,16 +312,23 @@ export default function Twin({
         s.reducedMotion ? 0 : Math.sin(time * 0.0015) * 0.035,
         v.z,
       );
-      if (s.mission.phase === "transit") {
-        const next = STATIONS[Math.min(4, s.mission.stationIndex + 1)],
-          st = STATIONS[s.mission.stationIndex];
-        boat.rotation.y = Math.atan2(next.x - st.x, next.z - st.z);
+      const heading = boatHeading(s.mission, STATIONS);
+      if (heading !== lastHeading) {
+        // Turn the short way round; the first drawing starts in place.
+        const turn = Math.atan2(
+          Math.sin(heading - boat.rotation.y),
+          Math.cos(heading - boat.rotation.y),
+        );
+        if (lastHeading === undefined || s.reducedMotion || Math.abs(turn) < 0.01) {
+          boat.rotation.y = heading;
+          lastHeading = heading;
+        } else boat.rotation.y += turn * 0.06;
       }
       pod.position.set(v.x, -s.mission.depth * Z - 0.5, v.z);
       pod.visible =
         !s.monitoringOnly && (s.view !== "2d" || s.mission.depth === 0);
       cable.geometry.setFromPoints([
-        new THREE.Vector3(v.x, 1, v.z),
+        new THREE.Vector3(v.x, WINCH_HEIGHT, v.z),
         new THREE.Vector3(v.x, -s.mission.depth * Z, v.z),
       ]);
       const selected =
@@ -498,19 +487,34 @@ export default function Twin({
         height = el.clientHeight;
       if (labels.current) {
         const nodes = labels.current.children;
+        const boatAt = (st) =>
+          boat.visible && Math.hypot(v.x - st.x, v.z - st.z) < BOAT_REACH;
         STATIONS.forEach((st, i) => {
-          const p = new THREE.Vector3(st.x, 1.6, st.z).project(camera),
+          const p = new THREE.Vector3(
+              st.x,
+              // The label stays above the boat while it is at this station.
+              boatAt(st) ? BOAT_TOP : 1.6,
+              s.view === "2d" && boatAt(st) ? st.z - BOAT_REACH : st.z,
+            ).project(camera),
             node = nodes[i];
           if (node) {
             node.style.transform = `translate(${(p.x * 0.5 + 0.5) * width}px,${(-p.y * 0.5 + 0.5) * height}px) translate(-50%,-100%)`;
             node.style.visibility = p.z > 1 ? "hidden" : "visible";
           }
         });
+        // The surface label moves aside when the boat is at the selected station.
+        const side = new THREE.Vector3(selected.x, 0, selected.z)
+          .addScaledVector(
+            new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0),
+            -BOAT_REACH,
+          )
+          .project(camera);
         for (let d = 0; d <= 4; d++) {
           const p = new THREE.Vector3(selected.x, -d * Z, selected.z).project(
               camera,
             ),
             node = nodes[5 + d];
+          if (d === 0 && boatAt(selected)) p.x = side.x;
           if (node) {
             // Left of the line: in the opening view the next stations are on its right.
             node.style.transform = `translate(${(p.x * 0.5 + 0.5) * width - 12}px,${(-p.y * 0.5 + 0.5) * height}px) translate(-100%,-50%)`;
@@ -629,6 +633,12 @@ export default function Twin({
         {trEn("Şematik batimetri · derinlik 5× abartılı", "Schematic bathymetry · depth exaggerated 5×")}
         <br />
         {trEn("Yerel metre koordinatları · gerçek gölet haritası değil", "Local metre coordinates · not an actual pond map")}
+        {!monitoringOnly && (
+          <>
+            <br />
+            {trEn("Bot temsilîdir · ölçekli değil", "Illustrative boat · not to scale")}
+          </>
+        )}
       </div>
       {hover && (
         <div className="scene-tooltip">

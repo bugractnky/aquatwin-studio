@@ -82,7 +82,7 @@ test("external measurement persists and appears in the shared table and 3D works
   ).toBeVisible();
   await expect(
     page.getByRole("cell", { name: "Ölçülmedi", exact: true }),
-  ).toHaveCount(4);
+  ).toHaveCount(3);
   await page
     .getByRole("button", { name: new RegExp(`${packet.id} kaydını aç`) })
     .click();

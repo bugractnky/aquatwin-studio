@@ -1,7 +1,7 @@
 import { trEn, isEnglish, decimal } from "./language.js";
 import React from "react";
 import { PARAMS } from "./model.js";
-import { formatReading, localTime } from "./api.js";
+import { formatReading, localTime, supportedParameters } from "./api.js";
 import { recordNote } from "./serverMessages.js";
 import { Badge, Dialog } from "./components.jsx";
 import QualityReview from "./QualityReview.jsx";
@@ -72,7 +72,9 @@ export default function MeasurementDetail({ record, operator, onClose }) {
             <dd>{packet.raw_samples.length}</dd>
           </div>
         </dl>
-        <QualityReview key={record.id} record={record} operator={operator} />
+        {supportedParameters(packet).length > 0 && (
+          <QualityReview key={record.id} record={record} operator={operator} />
+        )}
         <details>
           <summary>{trEn("Orijinal API kaydı ve ham örnekler", "Original API record and raw samples")}</summary>
           <p className="record-id">{record.id}</p>
