@@ -21,7 +21,7 @@ const turkish = new Map([
   ["One or more selected missions do not exist", "Seçilen görevlerden en az biri bulunamadı."],
   ["Research cannot combine simulated and device missions", "Sentetik görevler ile cihaz görevleri birlikte hesaplanamaz."],
   ["Narrow the time/mission selection (more than 10000 raw measurements)", "Seçimde 10.000'den fazla ham ölçüm var. Tarih aralığını veya görevleri daraltın."],
-  ["Narrow the selection (more than 200 GP observations)", "Bu dönemde 200'den fazla ölçüm var. Daha kısa dönem seçin veya görevleri azaltın."],
+  ["Narrow the selection (more than 1000 GP observations)", "Bu dönemde 1000'den fazla ölçüm var. Daha kısa dönem seçin veya görevleri azaltın."],
   ["More than 120 observed calendar bins; choose a coarser period or narrower dates", "120'den fazla dönem oluştu. Daha uzun dönem veya daha dar tarih aralığı seçin."],
   ["Selected observations exceed the research numeric limits; narrow/review the selection", "Seçilen ölçümler hesap sınırlarını aşıyor. Seçimi daraltın veya ölçümleri gözden geçirin."],
   ["Research calculation exceeded finite numeric limits; adjust the selection/settings", "Hesap sayısal sınırları aştı. Seçimi veya model ayarlarını değiştirin."],

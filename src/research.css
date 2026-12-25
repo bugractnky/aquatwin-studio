@@ -20,6 +20,7 @@
 .research-canvas .scene-tooltip { bottom: 12px; right: 12px; }
 .research-camera { position: absolute; top: 12px; right: 12px; display: grid; gap: 6px; }
 .research-exaggeration { position: absolute; top: 12px; left: 12px; background: var(--surface); pointer-events: none; }
+.research-pond-note { position: absolute; top: 46px; left: 12px; background: var(--surface); pointer-events: none; }
 .research-hint { position: absolute; left: 8px; bottom: 7px; max-width: calc(100% - 16px); margin: 0; padding: 2px 6px; border-radius: 4px; background: color-mix(in srgb, var(--surface) 80%, transparent); font-size: 12px; pointer-events: none; }
 .research-twin > .notice { margin: 16px 20px; }
 .research-map { margin: 0; }

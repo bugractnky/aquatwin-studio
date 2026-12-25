@@ -100,7 +100,7 @@ API: backend/send_sample.py veya gelecekte cihaz adaptörü
 - Konumda ya enlem/boylam çifti ya da yerel x/kuzey + referans kimliği gerekir; ikisi de verilebilir. GNSS `accuracy_m` isteğe bağlıdır. Gerçek derinlik ise mevcut ölçüm sözleşmesinde zorunludur.
 - `demo-pond-v1` gerçek ölçülmüş koordinat sistemi değildir. Mevcut API sahnesi yalnız bu referanstaki uygun noktaları gösterir; diğer kayıtlar tabloda kalır.
 - Three.js içindeki `z` sahnedeki kuzey eksenidir; veritabanındaki coğrafi yükseklik olarak yorumlanmaz.
-- Şematik batimetri, 5× görsel derinlik abartısı ve demo istasyonlarını gerçek saha bilgisi gibi sunma.
+- Şematik batimetri, 8× görsel derinlik abartısı, uydu görüntüsünden yaklaşık çıkarılan kıyı şekli ve demo istasyonlarını gerçek saha bilgisi gibi sunma.
 - Demo IDW derinlik mesafesinde 8× ağırlık kullanır; bu doğrulanmış fiziksel parametre değildir.
 - En yakın örneğe uzaklık, GP varyansı veya güven aralığı değildir. Sentetik RMSE saha başarımı değildir.
 - Ölçülen noktalar, interpolasyon ve ham veriler ayrı kalmalıdır. Cividis sayısal skala; kalite/hata renkleri farklı anlamdadır.

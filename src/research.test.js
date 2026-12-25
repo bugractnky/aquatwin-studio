@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { setLanguage } from "./language.js";
-import { RESEARCH_DEFAULTS, researchBox, researchGrid, researchSelection, inclusiveFrame, researchBody, slicePredictions, periodRange, defaultMissionIds, frameAt, periodLabel, depthExaggeration } from "./research.js";
+import { readFileSync } from "node:fs";
+import { bottomAt, inside } from "./model.js";
+import { POND_REFERENCE, RESEARCH_DEFAULTS, researchBox, researchGrid, researchSelection, inclusiveFrame, researchBody, slicePredictions, periodRange, defaultMissionIds, frameAt, periodLabel, depthExaggeration } from "./research.js";
 
 test("research grid spans the full 3D bounds and keeps zero depth rather than dropping it", () => {
   const points = researchGrid({ ...RESEARCH_DEFAULTS, dmin: "0", dmax: "4" });
@@ -103,4 +105,30 @@ test("a period range covers what is drawn and refuses a flat or empty period", (
   assert.deepEqual(periodRange(analysis, "idw"), [16, 17]);
   assert.equal(periodRange({ observations: [{ value: 5 }], predictions: [] }, "gp"), null);
   assert.equal(periodRange(null, "gp"), null);
+});
+
+test("the pond grid stays inside the shore, above the schematic bed and within the API limit", () => {
+  const box = researchBox([{ x: 0, z: 0, depth: 1, reference_id: POND_REFERENCE }], POND_REFERENCE);
+  const points = researchGrid({ ...RESEARCH_DEFAULTS, ...box, reference_id: POND_REFERENCE });
+  assert.ok(points.length > 500 && points.length <= 800, String(points.length));
+  assert.ok(points.every((p) => inside(p.x_m, p.north_m) && bottomAt(p.x_m, p.north_m) >= p.depth_m));
+  assert.throws(() => researchGrid({ ...RESEARCH_DEFAULTS, ...box, reference_id: POND_REFERENCE, dmin: "20", dmax: "30" }), /dışında/);
+});
+
+test("synthetic pond stations lie inside the outline and leave no wide gap", () => {
+  const source = readFileSync(new URL("../backend/send_research_fixture.py", import.meta.url), "utf8");
+  const stations = [...source.matchAll(/\("G\d+", (-?\d+), (-?\d+), (\d)\)/g)].map((m) => m.slice(1).map(Number));
+  assert.equal(stations.length, 24);
+  for (const [x, north, depths] of stations) assert.ok(bottomAt(x, north) >= depths + 0.4, `${x}, ${north}`);
+  for (let x = -55; x < 50; x += 2)
+    for (let north = -50; north < 58; north += 2)
+      if (inside(x, north)) assert.ok(Math.min(...stations.map((s) => Math.hypot(s[0] - x, s[1] - north))) < 15);
+});
+
+test("missions of one series open together; every mission can still be selected", () => {
+  const named = (name) => ({ id: name, name, source: "simulated" });
+  const missions = ["Sentetik gölet | 2026-02", "Sentetik gölet | 2026-01", "Sentetik araştırma | 2026-01", "Test"].map(named);
+  assert.deepEqual(defaultMissionIds(missions[1], missions), ["Sentetik gölet | 2026-01", "Sentetik gölet | 2026-02"]);
+  assert.equal(defaultMissionIds(missions[1], missions, 24, false).length, 4);
+  assert.equal(defaultMissionIds(missions[3], missions).length, 4);
 });

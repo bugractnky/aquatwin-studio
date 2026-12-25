@@ -16,7 +16,8 @@ from .schemas import Name, ParameterName, StrictModel, UNITS
 
 router = APIRouter(prefix="/api/v1/research", tags=["research"])
 MAX_RAW = 10000
-MAX_OBSERVATIONS = 200
+MAX_OBSERVATIONS = 1000  # A year of monthly surveys at 24 stations is about 700.
+MAX_POINTS = 800
 ENU_REFERENCE = "wgs84-enu-v1"
 NUMERIC_LIMIT = 1e100
 
@@ -57,7 +58,7 @@ class Selection(StrictModel):
 
 
 class ResearchIn(Selection):
-    points: list[QueryPoint] = Field(default_factory=list, max_length=400)
+    points: list[QueryPoint] = Field(default_factory=list, max_length=MAX_POINTS)
     depth_scale: Annotated[FiniteFloat, Field(gt=0, le=100)] = 1
     power: Annotated[FiniteFloat, Field(ge=1, le=4)] = 2
     radius_m: Annotated[FiniteFloat, Field(gt=0, le=100000)] = 20
@@ -162,7 +163,7 @@ def select_observations(rows, body, *, bounded=True):
                                  reference_id=body.reference_id))
     observations.sort(key=lambda o: (o["mission_id"], o["station_id"], o["target_depth_m"], o["id"]))
     if bounded and len(observations) > MAX_OBSERVATIONS:
-        raise HTTPException(413, "Narrow the selection (more than 200 GP observations)")
+        raise HTTPException(413, f"Narrow the selection (more than {MAX_OBSERVATIONS} GP observations)")
     return observations, excluded
 
 

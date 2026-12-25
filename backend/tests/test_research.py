@@ -234,7 +234,7 @@ def test_empty_data_limits_missing_parameters_and_numeric_guards(client, headers
     assert result["predictions"][0]["gp"]["std"] is None and result["validation"]["gp"]["rmse"] is None
     timeline = {k: v for k, v in request.items() if k not in {"points", "radius_m", "gp_length_m"}}
     assert client.post("/api/v1/research/timeline", json=timeline).json()["frames"] == []
-    assert client.post("/api/v1/research", json={**request, "points": request["points"] * 401}).status_code == 422
+    assert client.post("/api/v1/research", json={**request, "points": request["points"] * 801}).status_code == 422
     assert client.post("/api/v1/research", json={**request, "mission_ids": request["mission_ids"] * 25}).status_code == 422
     assert client.post("/api/v1/research", json={**request, "gp_length_m": 0}).status_code == 422
     assert client.post("/api/v1/research", json={**request, "origin": dict(latitude=0, longitude=0)}).status_code == 422
@@ -249,9 +249,10 @@ def test_empty_data_limits_missing_parameters_and_numeric_guards(client, headers
     assert missing["observations"] == [] and missing["excluded"]["parameter_missing"] == 1
 
 
-def test_observation_and_timeline_bin_resource_limits_are_explicit(client, headers):
+def test_observation_and_timeline_bin_resource_limits_are_explicit(client, headers, monkeypatch):
     from datetime import datetime, timedelta, timezone
     m = mission(client, headers)
+    monkeypatch.setattr("app.research.MAX_OBSERVATIONS", 200)
     for i in range(201):
         add(client, headers, m, "A", 0, i % 40, depth=i)
     assert client.post("/api/v1/research", json=query(m)).status_code == 413

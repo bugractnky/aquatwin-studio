@@ -9,7 +9,6 @@ import {
 } from "lucide-react";
 import {
   PARAMS,
-  STATIONS,
   dataColor,
   initialMission,
   legendStops,
@@ -176,9 +175,9 @@ function PondScene({ records, param, onParam, selected, onSelect, theme }) {
           param={param}
           depth={selected?.depth ?? 1}
           selectedStation={
-            STATIONS.some((s) => s.id === selected?.station)
+            positioned.some((r) => r.station === selected?.station)
               ? selected.station
-              : "S01"
+              : positioned[0]?.station
           }
           selectedRecord={selected}
           onSelectStation={() => {}}
@@ -201,7 +200,7 @@ function PondScene({ records, param, onParam, selected, onSelect, theme }) {
           colors={legendStops(param)}
         />
         <p className="caption">
-          {positioned.length} / {records.length} {trEn("kayıt bu parametreyle sahneye yerleştirilebilir. Geçerli olmayan kayıtlar kırmızıdır. Gölet şekli şematiktir; bot, vinç ve rota burada gösterilmez.", "records can be plotted for this parameter. Records that are not valid are red. The pond shape is schematic; the boat, winch and route are not shown here.")}
+          {positioned.length} / {records.length} {trEn("kayıt bu parametreyle sahneye yerleştirilebilir. Geçerli olmayan kayıtlar kırmızıdır. Dip şekli temsilîdir; bot, vinç ve rota burada gösterilmez.", "records can be plotted for this parameter. Records that are not valid are red. The bed is illustrative; the boat, winch and route are not shown here.")}
         </p>
       </div>
     </section>

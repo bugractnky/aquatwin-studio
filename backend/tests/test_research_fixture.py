@@ -121,3 +121,17 @@ def test_conflicting_server_record_stops_further_ingestion():
 def test_invalid_calendar_selection_is_rejected(year, months):
     with pytest.raises(ValueError):
         build_fixture(year, months)
+
+
+def test_pond_layout_covers_the_outline_without_touching_the_first_data_set():
+    fixture = build_fixture(2026, 12, "pond")
+    first = build_fixture(2026, 12)
+    assert first["metadata"]["fixture_version"] == "research-fixture-v1"
+    assert len(fixture["missions"]) == 12 and len(fixture["measurements"]) == 12 * 58
+    assert {m["id"] for m in fixture["missions"]}.isdisjoint(m["id"] for m in first["missions"])
+    assert all(m["source"] == "simulated" and m["name"].startswith("Sentetik gölet | ") for m in fixture["missions"])
+    packets = [MeasurementIn.model_validate(p) for p in fixture["measurements"]]
+    assert {p.position.reference_id for p in packets} == {"demo-pond-v1"}
+    assert len({p.station_id for p in packets}) == 24
+    assert all(p.position.latitude is None and p.calibration_id is None for p in packets)
+    assert fixture["metadata"]["model_outlier"] is None
