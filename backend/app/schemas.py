@@ -8,6 +8,13 @@ Name = Annotated[str, Field(min_length=1, max_length=120, pattern=r'\S')]
 Source = Literal['simulated', 'device']
 ParameterName = Literal['temp', 'ph', 'do', 'ec']
 UNITS = {'temp': 'degC', 'ph': '1', 'do': 'mg/L', 'ec': 'uS/cm'}
+# Wide plausibility limits that catch faulty readings; they are not sensor specifications.
+LIMITS = {'temp': (-5, 60), 'ph': (0, 14), 'do': (0, 50), 'ec': (0, 100000)}
+
+
+def plausible(key, value):
+    low, high = LIMITS[key]
+    return low <= value <= high
 
 
 class StrictModel(BaseModel):
@@ -84,6 +91,15 @@ class MeasurementIn(StrictModel):
     @classmethod
     def utc_time(cls, value: datetime):
         return value.astimezone(timezone.utc)
+
+    @model_validator(mode='after')
+    def plausible_values(self):
+        # A faulty reading can still be stored as evidence, but only when declared invalid.
+        for key, parameter in self.parameters.items():
+            if self.quality != 'invalid' and not plausible(key, parameter.value):
+                low, high = LIMITS[key]
+                raise ValueError(f'{key} must be between {low} and {high} {UNITS[key]} unless quality is invalid')
+        return self
 
     @model_validator(mode='after')
     def raw_consistency(self):

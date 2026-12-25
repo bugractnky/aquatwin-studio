@@ -7,6 +7,8 @@ import numpy as np
 import pytest
 from pydantic import ValidationError
 
+from psycopg.types.json import Jsonb
+from app.db import connect
 from app.research import Origin, ResearchIn, calendar_bin, gnss_to_enu
 from app.research_math import GaussianProcess, cross_validation, gp_predictions, recommendations, station_groups
 from send_sample import sample
@@ -236,7 +238,11 @@ def test_empty_data_limits_missing_parameters_and_numeric_guards(client, headers
     assert client.post("/api/v1/research", json={**request, "mission_ids": request["mission_ids"] * 25}).status_code == 422
     assert client.post("/api/v1/research", json={**request, "gp_length_m": 0}).status_code == 422
     assert client.post("/api/v1/research", json={**request, "origin": dict(latitude=0, longitude=0)}).status_code == 422
-    add(client, headers, m, "A", 0, 1e101)
+    # Ingestion rejects such a value now; an older stored record must still be handled.
+    stored = add(client, headers, m, "A", 0, 20)
+    stored["parameters"]["temp"]["value"] = 1e101
+    with connect() as conn:
+        conn.execute("UPDATE measurements SET payload=%s WHERE id=%s", (Jsonb(stored), stored["id"]))
     assert client.post("/api/v1/research", json=request).status_code == 422
     request["parameter"] = "ec"
     missing = client.post("/api/v1/research", json=request).json()
@@ -247,12 +253,12 @@ def test_observation_and_timeline_bin_resource_limits_are_explicit(client, heade
     from datetime import datetime, timedelta, timezone
     m = mission(client, headers)
     for i in range(201):
-        add(client, headers, m, "A", 0, i, depth=i)
+        add(client, headers, m, "A", 0, i % 40, depth=i)
     assert client.post("/api/v1/research", json=query(m)).status_code == 413
     history = mission(client, headers)
     start = datetime(2026, 1, 1, tzinfo=timezone.utc)
     for i in range(121):
-        add(client, headers, history, "A", 0, i, (start + timedelta(days=i)).isoformat())
+        add(client, headers, history, "A", 0, i % 40, (start + timedelta(days=i)).isoformat())
     request = dict(mission_ids=[history["id"]], parameter="temp", reference_id="test-local", period="day")
     assert client.post("/api/v1/research/timeline", json=request).status_code == 413
 

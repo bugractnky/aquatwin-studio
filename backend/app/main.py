@@ -1,9 +1,12 @@
 import os
 from contextlib import asynccontextmanager
+from datetime import datetime, timedelta, timezone
 from typing import Annotated
 from uuid import UUID
 
+import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Query, Response
+from fastapi.responses import JSONResponse
 from psycopg.types.json import Jsonb
 
 from .auth import authorize
@@ -36,6 +39,12 @@ app.include_router(analysis_router)
 app.include_router(research_router)
 
 
+@app.exception_handler(psycopg.DataError)
+def unstorable_value(request, error):
+    # For example a NUL character: valid JSON text that PostgreSQL cannot store.
+    return JSONResponse({'detail': 'Request contains a value the database cannot store'}, status_code=422)
+
+
 @app.get('/api/v1/health')
 def health():
     with connect() as conn:
@@ -66,6 +75,13 @@ def list_missions(limit: Annotated[int, Query(ge=1, le=200)] = 100, offset: Anno
     return {'items': items, 'total': total, 'limit': limit, 'offset': offset}
 
 
+def check_device_measurement(body):
+    if body.measured_at > datetime.now(timezone.utc) + timedelta(seconds=30):
+        raise HTTPException(422, 'Device clock is more than 30 seconds ahead of server')
+    if body.position.reference_id == 'demo-pond-v1':
+        raise HTTPException(422, 'Device measurements cannot use schematic demo coordinates')
+
+
 @app.post('/api/v1/measurements', dependencies=[Depends(authorize)])
 def ingest(body: MeasurementIn, response: Response):
     payload = body.model_dump(mode='json')
@@ -79,6 +95,9 @@ def ingest(body: MeasurementIn, response: Response):
             'INSERT INTO measurements (id,mission_id,measured_at,payload) VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING RETURNING payload,received_at',
             (body.id, body.mission_id, body.measured_at, Jsonb(payload)),
         ).fetchone()
+        # Only new records are checked; raising here also rolls the insert back.
+        if row and body.source == 'device':
+            check_device_measurement(body)
         response.status_code = 201 if row else 200
         if not row:
             row = conn.execute('SELECT payload,received_at FROM measurements WHERE id=%s', (body.id,)).fetchone()

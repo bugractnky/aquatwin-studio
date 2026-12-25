@@ -148,3 +148,10 @@ The demo and API workspace share a language setting in localStorage under aquatw
 
 - Demo 3D/2D sahnesindeki küçük bot işareti, çift gövdeli ve vinçli temsilî bir modelle değiştirildi (`src/boat.js`). Model ölçekli değildir ve donanım tasarımını göstermez; sahnede bu yazar.
 - İstasyon ve "0 m" etiketleri botu örtmeyecek yere kayar. API çalışma alanında konum telemetrisi olmadığı için bot gösterilmez.
+
+### 2026-12-25 — Ölçüm kabul kontrolleri
+
+- API, olası sınırların dışındaki değerleri yalnız `quality=invalid` ile kabul eder. Böylece arıza kanıtı saklanır, fakat değer analize giremez. Sınırlar bilerek geniştir; sensör seçimi kesinleşince ekip daraltabilir.
+- Cihaz ölçümleri telemetriyle aynı 30 saniyelik saat payını kullanır ve şematik demo koordinatı taşıyamaz. Örnek veri aracı bütün bir takvim yılını üretebildiği için sentetik görevlerde ileri tarih serbesttir.
+- Saklanamayan metin 500 yerine 422, ASCII olmayan anahtar 401, ASCII olmayan CSRF değeri 403 alır.
+- Doğrulama: 91 backend ve 35 frontend testi, üretim derlemesi ve 10 Playwright senaryosu yerelde geçti. Gerçek cihazla denenmedi.

@@ -3,7 +3,6 @@ import hashlib
 import os
 import secrets
 from datetime import datetime, timedelta, timezone
-from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import Field, SecretStr
@@ -57,7 +56,7 @@ def require_operator(request: Request):
     token = session_token(request)
     if not token:
         raise HTTPException(401, 'Operator login required')
-    if not secrets.compare_digest(request.headers.get('x-csrf-token', ''), csrf_for(token)):
+    if not secrets.compare_digest(request.headers.get('x-csrf-token', '').encode(), csrf_for(token).encode()):
         raise HTTPException(403, 'Invalid CSRF token')
 
 

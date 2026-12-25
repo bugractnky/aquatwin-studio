@@ -15,6 +15,8 @@ const turkish = new Map([
   ["Measurement not found", "Ölçüm bulunamadı."],
   ["Calibration not found", "Kalibrasyon kaydı bulunamadı."],
   ["Calibration ID has different content", "Bu kalibrasyon kimliği başka bir içerikle kayıtlı."],
+  ["An implausible value cannot be marked valid", "Olası sınırların dışındaki bir değer geçerli sayılamaz."],
+  ["Request contains a value the database cannot store", "Girilen metinde kaydedilemeyen bir karakter var."],
   ["Quality review changed; reload before saving", "Kalite değerlendirmesi bu arada değişti. Kaydetmeden önce yeniden yükleyin."],
   ["One or more selected missions do not exist", "Seçilen görevlerden en az biri bulunamadı."],
   ["Research cannot combine simulated and device missions", "Sentetik görevler ile cihaz görevleri birlikte hesaplanamaz."],
