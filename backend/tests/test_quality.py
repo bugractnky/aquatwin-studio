@@ -165,3 +165,22 @@ def test_stored_turbidity_stays_readable_but_is_no_longer_accepted(
     body["parameters"].pop("turb")
     saved = client.put(url, json=body, headers=csrf)
     assert saved.status_code == 200 and saved.json()["revision"] == 1
+
+
+def test_implausible_value_cannot_be_reviewed_as_valid(client, headers, operator_settings):
+    m = mission(client, headers)
+    packet = sample(UUID(m["id"]))
+    packet["quality"] = "invalid"
+    packet["parameters"]["temp"]["value"] = -127
+    assert (
+        client.post("/api/v1/measurements", json=packet, headers=headers).status_code
+        == 201
+    )
+    url = f"/api/v1/measurements/{packet['id']}/quality"
+    body = assessment(packet)
+    csrf = login(client)
+    assert client.put(url, json=body, headers=csrf).status_code == 422
+    body["parameters"]["temp"]["status"] = "invalid"
+    assert client.put(url, json=body, headers=csrf).status_code == 200
+    bad = {**csrf, "X-CSRF-Token": b"\xe7"}
+    assert client.put(url, json=body, headers=bad).status_code == 403

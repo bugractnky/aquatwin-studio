@@ -1,5 +1,6 @@
 import os
 from copy import deepcopy
+from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
 
 import pytest
@@ -125,3 +126,54 @@ def test_persists_across_app_restart(client, headers):
     with TestClient(app) as restarted:
         rows = restarted.get('/api/v1/measurements', params={'mission_id': m['id']}).json()
         assert rows['items'][0]['id'] == body['id']
+
+
+def test_device_measurements_need_a_sane_clock_and_real_coordinates(client, headers):
+    m = mission(client, headers, 'device')
+    gnss = {'latitude': 35.2, 'longitude': 33.1}
+    body = {**sample(UUID(m['id'])), 'source': 'device', 'position': gnss}
+
+    def post(**change):
+        packet = {**body, 'id': str(uuid4()), **change}
+        return client.post('/api/v1/measurements', json=packet, headers=headers).status_code
+
+    now = datetime.now(timezone.utc)
+    assert post(measured_at=(now + timedelta(minutes=5)).isoformat()) == 422
+    demo = {'local_x_m': 0, 'local_north_m': 0, 'reference_id': 'demo-pond-v1'}
+    assert post(position=demo) == 422
+    assert client.get('/api/v1/measurements', params={'mission_id': m['id']}).json()['total'] == 0
+    assert post(measured_at=(now + timedelta(seconds=5)).isoformat()) == 201
+
+
+@pytest.mark.parametrize('key,unit,value', [
+    ('ph', '1', 14.1), ('ph', '1', -0.1), ('temp', 'degC', -127), ('do', 'mg/L', -1), ('ec', 'uS/cm', 100001),
+])
+def test_implausible_values_are_stored_only_when_declared_invalid(client, headers, key, unit, value):
+    m = mission(client, headers)
+    body = sample(UUID(m['id']))
+    body['parameters'] = {key: {'value': value, 'unit': unit, 'sensor_id': 'FAULTY'}}
+    for quality in ('valid', 'unreviewed', 'unstable'):
+        body['quality'] = quality
+        assert client.post('/api/v1/measurements', json=body, headers=headers).status_code == 422
+    body['quality'] = 'invalid'
+    assert client.post('/api/v1/measurements', json=body, headers=headers).status_code == 201
+
+
+def test_plausibility_limits_are_inclusive(client, headers):
+    m = mission(client, headers)
+    for value in (0, 14):
+        body = sample(UUID(m['id']))
+        body['id'] = str(uuid4())
+        body['parameters'] = {'ph': {'value': value, 'unit': '1', 'sensor_id': 'PH'}}
+        assert client.post('/api/v1/measurements', json=body, headers=headers).status_code == 201
+
+
+def test_unstorable_text_and_non_ascii_token_are_rejected_without_server_error(client, headers):
+    named = {'id': str(uuid4()), 'name': 'a\u0000b', 'source': 'simulated'}
+    assert client.post('/api/v1/missions', json=named, headers=headers).status_code == 422
+    m = mission(client, headers)
+    body = {**sample(UUID(m['id'])), 'quality_reason': 'a\u0000b'}
+    assert client.post('/api/v1/measurements', json=body, headers=headers).status_code == 422
+    assert client.get('/api/v1/measurements', params={'mission_id': m['id']}).json()['total'] == 0
+    bad = {'Authorization': b'Bearer \xe7ifre'}
+    assert client.post('/api/v1/missions', json=named, headers=bad).status_code == 401

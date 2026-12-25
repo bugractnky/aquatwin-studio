@@ -12,7 +12,7 @@ from pydantic import AwareDatetime, Field, FiniteFloat, field_validator, model_v
 
 from .db import connect
 from .operator import require_operator
-from .schemas import Name, ParameterName, Source, StrictModel, UNITS
+from .schemas import Name, ParameterName, Source, StrictModel, UNITS, plausible
 
 router = APIRouter(prefix="/api/v1", tags=["quality"])
 
@@ -243,6 +243,10 @@ def review(measurement_id: UUID, body: ReviewIn):
         if body.expected_revision != revision:
             raise HTTPException(409, "Quality review changed; reload before saving")
         for param, value in body.parameters.items():
+            if value.status == "valid" and not plausible(
+                param, packet["parameters"][param]["value"]
+            ):
+                raise HTTPException(422, "An implausible value cannot be marked valid")
             calibration_link(conn, value.calibration_id, packet, param)
         payload = body.model_dump(mode="json", exclude={"expected_revision"})
         if latest and latest["payload"] == payload:
