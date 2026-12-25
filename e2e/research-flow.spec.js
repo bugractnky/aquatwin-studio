@@ -53,6 +53,12 @@ test("one click opens the 4D view: calculated, in 3D, with every period ready to
   if (await twin.locator("canvas").count()) {
     await expect(twin.locator("canvas")).toBeVisible();
     await twin.getByRole("button", { name: "Sağa döndür", exact: true }).click();
+    // The wheel moves the page even while the pointer is over the picture.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await twin.locator("canvas").hover();
+    const before = await page.evaluate(() => window.scrollY);
+    await page.mouse.wheel(0, 150);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before);
   }
   const timeline = results.getByRole("group", { name: "4D zaman çizelgesi", exact: true });
   const slider = timeline.getByRole("slider", { name: "Tarihsel dönem" });
@@ -71,6 +77,16 @@ test("one click opens the 4D view: calculated, in 3D, with every period ready to
   await expect(timeline.getByRole("button", { name: "Oynat", exact: true })).toBeVisible();
   await timeline.getByRole("button", { name: "Önceki dönem", exact: true }).click();
   await expect(slider).toHaveValue("0");
+
+  const scale = panel.getByRole("combobox", { name: "Renk ölçeği", exact: true });
+  await expect(scale).toHaveValue("fixed");
+  const ticks = results.locator(".research-key .scale-ticks");
+  await expect(ticks).toHaveText("1522,530");
+  await scale.selectOption("own");
+  await expect(ticks).not.toHaveText("1522,530");
+  await expect(now).toContainText("Renkler yalnız bu dönem içindir");
+  await scale.selectOption("fixed");
+  await expect(ticks).toHaveText("1522,530");
 
   await panel.getByRole("combobox", { name: "Ne gösterilsin?", exact: true }).selectOption("do");
   await expect(now).toContainText("8,35 mg/L", { timeout: 35000 });

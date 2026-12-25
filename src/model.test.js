@@ -69,6 +69,13 @@ test("legend and render use same LUT endpoints for every parameter", () => {
   }
   assert.equal(dataColor(-100, "do"), dataColor(0, "do"));
 });
+test("a period colour range stretches the same scale and leaves the default untouched", () => {
+  const p = PARAMS.temp, fixed = dataColor(16, "temp");
+  assert.equal(dataColor(15.6, "temp", { range: [15.6, 17.8] }), dataColor(p.min, "temp"));
+  assert.equal(dataColor(17.8, "temp", { range: [15.6, 17.8] }), dataColor(p.max, "temp"));
+  assert.equal(dataColor(16, "temp", { range: null }), fixed);
+});
+
 test("invalid persistence rejected, valid state restored paused by UI", () => {
   assert.equal(validateSaved({ version: 1 }), null);
   assert.equal(

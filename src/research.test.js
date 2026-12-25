@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { setLanguage } from "./language.js";
-import { RESEARCH_DEFAULTS, researchBox, researchGrid, researchSelection, inclusiveFrame, researchBody, slicePredictions, defaultMissionIds, frameAt, periodLabel, depthExaggeration } from "./research.js";
+import { RESEARCH_DEFAULTS, researchBox, researchGrid, researchSelection, inclusiveFrame, researchBody, slicePredictions, periodRange, defaultMissionIds, frameAt, periodLabel, depthExaggeration } from "./research.js";
 
 test("research grid spans the full 3D bounds and keeps zero depth rather than dropping it", () => {
   const points = researchGrid({ ...RESEARCH_DEFAULTS, dmin: "0", dmax: "4" });
@@ -94,4 +94,13 @@ test("depth is only exaggerated for shallow volumes and never beyond the labelle
   assert.equal(depthExaggeration(10, 10), 1);
   assert.equal(depthExaggeration(60, 0), 1);
   assert.equal(depthExaggeration(0, 2), 1);
+});
+
+test("a period range covers what is drawn and refuses a flat or empty period", () => {
+  const cell = (kind, value) => ({ gp: { kind, value }, idw: { kind: "no_support", value: null } });
+  const analysis = { observations: [{ value: 16 }, { value: 17 }], predictions: [cell("gp_estimate", 17.5), cell("no_support", 99)] };
+  assert.deepEqual(periodRange(analysis, "gp"), [16, 17.5]);
+  assert.deepEqual(periodRange(analysis, "idw"), [16, 17]);
+  assert.equal(periodRange({ observations: [{ value: 5 }], predictions: [] }, "gp"), null);
+  assert.equal(periodRange(null, "gp"), null);
 });

@@ -29,7 +29,7 @@ export default function SourceApp() {
     <Suspense
       fallback={
         <main className="empty-state">
-          <p role="status">{trEn("API çalışma alanı yükleniyor…", "Loading API workspace…")}</p>
+          <p role="status">{trEn("Kayıtlı veriler yükleniyor…", "Loading saved data…")}</p>
         </main>
       }
     >

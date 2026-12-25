@@ -120,7 +120,7 @@ npm run dev
 
 Vite'ın terminalde gösterdiği yerel adresi açın. Varsayılan adres `http://127.0.0.1:5173` olur; port doluysa Vite başka bir port seçebilir.
 
-**Demo modu** için API anahtarı, veritabanı veya `.env` gerekmez. **API çalışma alanı** için [backend kurulumunu](backend/README.md) tamamlayın. Arayüzdeki **API çalışma alanı** düğmesi kalıcı görev ve ölçümleri açar; demo menüsündeki **4D görünüm** aynı alanın 4D sayfasına götürür. API kapalıyken demo verisine dönülmez.
+**Demo modu** için API anahtarı, veritabanı veya `.env` gerekmez. **Kayıtlı veriler** için [backend kurulumunu](backend/README.md) tamamlayın. Arayüzdeki **Kayıtlı veriler** düğmesi kalıcı görev ve ölçümleri açar; demo menüsündeki **4D görünüm** aynı alanın 4D sayfasına götürür. API kapalıyken demo verisine dönülmez.
 
 Kararlar ve yapılan geliştirmeler: [DEVELOPMENT_DECISIONS.md](DEVELOPMENT_DECISIONS.md). Ölçüm sözleşmesi: [docs/MEASUREMENT_CONTRACT.md](docs/MEASUREMENT_CONTRACT.md).
 
@@ -143,11 +143,11 @@ Kararlar ve yapılan geliştirmeler: [DEVELOPMENT_DECISIONS.md](DEVELOPMENT_DECI
 
 ## Telemetri ve görev olayları
 
-API çalışma alanının **Cihaz durumu** sayfasında cihaz bazında son telemetri raporu, hedef/gerçek derinlik, vinç aşaması, rapor yaşı ve son 20 görev olayı izlenebilir. API kesilince son veri korunur; eksik alanlar bilinmiyor kalır. Geç gelen paketler son durumu geriye götürmez. Donanım olmadan denemek için `backend/send_telemetry.py` tek seferlik sentetik fixture gönderir. [Sözleşme](docs/TELEMETRY_CONTRACT.md) · [Doğrulama](docs/VALIDATION_TELEMETRY.md). Gerçek cihaz veya motor kontrolü eklenmedi.
+**Kayıtlı veriler** alanının **Cihaz durumu** sayfasında cihaz bazında son telemetri raporu, hedef/gerçek derinlik, vinç aşaması, rapor yaşı ve son 20 görev olayı izlenebilir. API kesilince son veri korunur; eksik alanlar bilinmiyor kalır. Geç gelen paketler son durumu geriye götürmez. Donanım olmadan denemek için `backend/send_telemetry.py` tek seferlik sentetik fixture gönderir. [Sözleşme](docs/TELEMETRY_CONTRACT.md) · [Doğrulama](docs/VALIDATION_TELEMETRY.md). Gerçek cihaz veya motor kontrolü eklenmedi.
 
 ## Kalıcı görev planlama
 
-API çalışma alanının **Görev planı** sayfasında ayrı operatör oturumuyla görev, sıralı istasyonlar, konumlar ve hedef derinlikler oluşturulabilir. Planlar PostgreSQL'de saklanır, ilk ölçüme kadar sürüm kontrollü düzenlenebilir; ölçümden sonra geçmişi korumak için kilitlenir. Plan/ölçüm tablosu hedef ile ölçülen derinliği ayrı gösterir. Plan kaydetmek fiziksel hareket başlatmaz.
+**Kayıtlı veriler** alanının **Görev planı** sayfasında ayrı operatör oturumuyla görev, sıralı istasyonlar, konumlar ve hedef derinlikler oluşturulabilir. Planlar PostgreSQL'de saklanır, ilk ölçüme kadar sürüm kontrollü düzenlenebilir; ölçümden sonra geçmişi korumak için kilitlenir. Plan/ölçüm tablosu hedef ile ölçülen derinliği ayrı gösterir. Plan kaydetmek fiziksel hareket başlatmaz.
 
 Operatör girişi için backend'de `AQUATWIN_OPERATOR_PASSWORD` gerekir; cihaz token'ı tarayıcıya konulmaz. Kurulum ve API: [Görev planlama rehberi](docs/MISSION_PLANNING.md). [Yeni doğrulama kaydı](docs/VALIDATION_MISSION_PLANNING.md).
 
@@ -266,4 +266,4 @@ Cividis ve RdBu_r renk tabloları Matplotlib'den türetilmiştir. Atıf, lisans 
 
 Üst çubuktaki **Dil** menüsünden Türkçe veya English seçin. Tercih bu tarayıcıda saklanır. Dil değişikliği görevleri, ölçümleri ve serbest metinleri değiştirmez.
 
-Use the **Language** menu in the demo or API workspace to switch between Türkçe and English. Turkish is the initial default. Each browser stores its own preference. Technical API output, raw logs, exported data and user entries keep their original values.
+Use the **Language** menu in the demo or **Saved data** workspace to switch between Türkçe and English. Turkish is the initial default. Each browser stores its own preference. Technical API output, raw logs, exported data and user entries keep their original values.

@@ -143,8 +143,8 @@ export default function ApiWorkspace({ onLanguage, onOpenDemo, startPage }) {
       <Shell
         site={
           <>
-            <span>{trEn("KAYITLI VERİLER", "SAVED DATA")}</span>
-            <h2>{trEn("API çalışma alanı", "API workspace")}</h2>
+            <span>METU NCC</span>
+            <h2>{trEn("Kayıtlı veriler", "Saved data")}</h2>
             <small>{trEn("Görev ve ölçümler sunucudan okunur", "Missions and measurements come from the server")}</small>
           </>
         }
@@ -160,7 +160,7 @@ export default function ApiWorkspace({ onLanguage, onOpenDemo, startPage }) {
             </div>
           </div>
         )}
-        place={trEn("API çalışma alanı", "API workspace")}
+        place={trEn("Kayıtlı veriler", "Saved data")}
         title={tabs.find(([key]) => key === page)[2]}
         actions={
           <button className="btn" onClick={onOpenDemo}>

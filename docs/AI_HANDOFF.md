@@ -125,7 +125,7 @@ Her geliştirme oturumunda önce [güvenli başlangıç prosedürünü](SESSION_
 4. Önce demo kurulumunu `npm ci`, `npm test`, `npm run build` ile kontrol et. Node 20+ kullan; lockfile'ı koru.
 5. `backend/README.md` ile kendi PostgreSQL ve Python 3.12+ ortamını kur. Başka kişinin `/tmp` veritabanı, portu veya token'ının sende de var olduğunu varsayma.
 6. Demo ve backend birbirinden bağımsız başlar. PostgreSQL Compose host portu 54329 (Windows bu portu ayırmışsa `AQUATWIN_DB_PORT` ile değiştirilir; `DATABASE_URL` aynı portu göstermelidir), API 8000; Vite varsayılanı 5173 veya sonraki boş porttur. E2E varsayılanı özellikle 5176'dır.
-7. API sağlığını kontrol et, örnek göndericiyi çalıştır, API çalışma alanında kaydı aç. Bir kez daha gönderip çoğalmadığını doğrula.
+7. API sağlığını kontrol et, örnek göndericiyi çalıştır, **Kayıtlı veriler** alanında kaydı aç. Bir kez daha gönderip çoğalmadığını doğrula.
 8. Gerçekleştirilecek tek iş paketini ve bitiş ölçütünü belirle; henüz istenmemiş tüm roadmap'i uygulama.
 
 Kurulumun tek ayrıntılı kaynağı [backend/README.md](../backend/README.md) ve [README.md](../README.md). Bu rehber ortam değişkeni değerlerinin kopyalarını içermez.

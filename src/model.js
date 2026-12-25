@@ -295,7 +295,7 @@ export function recommendations(records) {
 export function dataColor(
   value,
   param,
-  { mode = "value", support = 0, delta = 0 } = {},
+  { mode = "value", support = 0, delta = 0, range = null } = {},
 ) {
   if (mode === "support") {
     const v = Math.round(245 - support * 170)
@@ -304,10 +304,11 @@ export function dataColor(
     return "#" + v.repeat(3);
   }
   const p = PARAMS[param],
+    [min, max] = range || [p.min, p.max],
     t =
       mode === "delta"
         ? (delta + p.delta) / (2 * p.delta)
-        : (value - p.min) / (p.max - p.min);
+        : (value - min) / (max - min);
   const lut = mode === "delta" ? DIVERGING : CIVIDIS;
   return lut[Math.round(Math.max(0, Math.min(1, t)) * 255)];
 }

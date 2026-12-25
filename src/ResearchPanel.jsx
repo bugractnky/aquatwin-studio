@@ -6,7 +6,7 @@ import { PARAMS, dataColor, legendStops } from "./model.js";
 import { CIVIDIS } from "./palettes.js";
 import { displayMissionName } from "./api.js";
 import { ColorScale, Fold, PageIntro, revealInvalid } from "./components.jsx";
-import { RESEARCH_DEFAULTS, defaultMissionIds, frameAt, periodLabel, researchBody, researchBox, researchSelection, researchRequest, researchDownload, slicePredictions } from "./research.js";
+import { RESEARCH_DEFAULTS, defaultMissionIds, frameAt, periodLabel, researchBody, researchBox, researchSelection, researchRequest, researchDownload, slicePredictions, periodRange } from "./research.js";
 import "./research.css";
 
 const ResearchTwin = lazy(() => import("./ResearchTwin.jsx"));
@@ -16,7 +16,7 @@ const count = (n, turkish, english) => `${n} ${trEn(turkish, n === 1 ? english :
 const stamp = (value) => new Date(value).toLocaleString(trEn("tr-TR", "en-GB"), { timeZone: "UTC", year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 const periods = { get day() { return trEn("Gün", "Day"); }, get week() { return trEn("Hafta", "Week"); }, get month() { return trEn("Ay", "Month"); }, get season() { return trEn("Çeyrek (3 ay)", "Quarter (3 months)"); }, get year() { return trEn("Yıl", "Year"); } };
 
-function SliceMap({ result, depth, model, uncertainty, maxStd }) {
+function SliceMap({ result, depth, model, uncertainty, maxStd, range }) {
   const analysis = result.analysis, form = result.form;
   const xmin = Number(form.xmin), xmax = Number(form.xmax), ymin = Number(form.ymin), ymax = Number(form.ymax);
   const left = 60, top = 20, width = 560, height = 300;
@@ -34,7 +34,7 @@ function SliceMap({ result, depth, model, uncertainty, maxStd }) {
           const estimate = p[model];
           const value = uncertainty ? p.gp?.std : estimate?.value;
           if (!Number.isFinite(value)) return null;
-          const fill = uncertainty ? CIVIDIS[Math.round((maxStd ? value / maxStd : 0) * 255)] : dataColor(value, analysis.parameter);
+          const fill = uncertainty ? CIVIDIS[Math.round((maxStd ? value / maxStd : 0) * 255)] : dataColor(value, analysis.parameter, { range });
           const x1 = Math.max(left, x(p.x_m) - width / 12), x2 = Math.min(left + width, x(p.x_m) + width / 12);
           const y1 = Math.max(top, y(p.north_m) - height / 12), y2 = Math.min(top + height, y(p.north_m) + height / 12);
           return <rect key={index} x={x1} y={y1} width={x2 - x1} height={y2 - y1} fill={fill} opacity="0.88"><title>{(isEnglish() ? `Estimate · east ${number(p.x_m)} m, north ${number(p.north_m)} m, depth ${number(p.depth_m)} m · ${uncertainty ? "GP σ" : model.toUpperCase()} ${number(value)} ${palette.unit}` : `Tahmin · doğu ${number(p.x_m)} m, kuzey ${number(p.north_m)} m, derinlik ${number(p.depth_m)} m · ${uncertainty ? "GP σ" : model.toUpperCase()} ${number(value)} ${palette.unit}`)}</title></rect>;
@@ -50,7 +50,7 @@ function SliceMap({ result, depth, model, uncertainty, maxStd }) {
 }
 
 // Time control under the picture: buttons, slider and one button per period do the same thing.
-function Timeline({ frames, period, parameter, selected, waiting, onSelect, playing, onPlay }) {
+function Timeline({ frames, period, parameter, swatches, selected, waiting, onSelect, playing, onPlay }) {
   const palette = PARAMS[parameter], last = frames.length - 1;
   const name = periodLabel(frames[selected], period);
   const list = useRef(null);
@@ -73,7 +73,7 @@ function Timeline({ frames, period, parameter, selected, waiting, onSelect, play
       </div>
       {frames.length > 1 && frames.length <= 36 && <div ref={list} className="period-list" role="group" aria-label={trEn("Dönem seçin", "Choose a period")}>
         {frames.map((frame, i) => (
-          <button type="button" key={frame.start} aria-pressed={i === selected} style={{ "--swatch": dataColor(frame.mean, parameter) }} onClick={() => onSelect(i)}>
+          <button type="button" key={frame.start} aria-pressed={i === selected} style={{ "--swatch": swatches ? dataColor(frame.mean, parameter) : "var(--line)" }} onClick={() => onSelect(i)}>
             <span>{periodLabel(frame, period, true)}</span>
             <strong>{decimal(frame.mean, palette.digits)} <small>{palette.unit}</small></strong>
           </button>
@@ -118,6 +118,7 @@ export default function ResearchPanel({ mission, missions = [], records = [], re
   const [view, setView] = useState("3d");
   const [model, setModel] = useState("gp");
   const [uncertainty, setUncertainty] = useState(false);
+  const [ownScale, setOwnScale] = useState(false); // Colours for this period only, not comparable over time.
   const [depth, setDepth] = useState("2");
   const controller = useRef(null), calculated = useRef(new Map()), automatic = useRef(""), settings = useRef(null);
 
@@ -212,6 +213,7 @@ export default function ResearchPanel({ mission, missions = [], records = [], re
   const excluded = Object.values(result?.timeline.excluded || {}).reduce((sum, count) => sum + count, 0);
   const changed = result && !busy && JSON.stringify([form, missionIds]) !== JSON.stringify([result.form, result.missionIds]);
   const maxStd = Math.max(0, ...(analysis?.predictions || []).map((p) => p.gp?.std).filter(Number.isFinite));
+  const range = useMemo(() => (ownScale && !uncertainty ? periodRange(analysis, model) : null), [ownScale, uncertainty, analysis, model]);
   const depths = [...new Set((analysis?.predictions || []).map((p) => p.depth_m))].sort((a, b) => a - b);
   const selectedDepth = depths.includes(Number(depth)) ? Number(depth) : depths[Math.floor(depths.length / 2)];
   const field = (key, label, props) => <label key={key}>{label}<input type="number" step="any" required value={form[key]} onChange={(e) => update(key, e.target.value)} {...props} /></label>;
@@ -226,6 +228,7 @@ export default function ResearchPanel({ mission, missions = [], records = [], re
           <label>{trEn("Ne gösterilsin?", "What to show")}<select value={parameter} onChange={(e) => onParameter(e.target.value)}>{Object.entries(PARAMS).map(([key, p]) => <option key={key} value={key}>{p.label}</option>)}</select></label>
           <label>{trEn("Dönem", "Period")}<select value={form.period} onChange={(e) => { update("period", e.target.value); calculate({ period: e.target.value }); }}>{Object.entries(periods).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
           <label>{trEn("Gösterim", "Display")}<select value={uncertainty ? "std" : "value"} onChange={(e) => { setUncertainty(e.target.value === "std"); if (e.target.value === "std") setModel("gp"); }}><option value="value">{trEn("Tahmini değer", "Estimated value")}</option><option value="std">{trEn("Model belirsizliği", "Model uncertainty")}</option></select></label>
+          <label>{trEn("Renk ölçeği", "Colour scale")}<select value={ownScale && !uncertainty ? "own" : "fixed"} disabled={uncertainty} onChange={(e) => setOwnScale(e.target.value === "own")}><option value="fixed">{trEn("Sabit ölçek", "Fixed scale")}</option><option value="own">{trEn("Bu dönem", "This period")}</option></select></label>
           {view === "2d" && depths.length > 0 && <label>{trEn("Derinlik (m)", "Depth (m)")}<select value={selectedDepth ?? ""} onChange={(e) => setDepth(e.target.value)}>{depths.map((d) => <option value={d} key={d}>{number(d)}</option>)}</select></label>}
           <div className="segmented" role="group" aria-label={trEn("Araştırma görünümü", "Research view")}>
             <button type="button" aria-pressed={view === "3d"} onClick={() => setView("3d")}>{trEn("3D görünüm", "3D view")}</button>
@@ -239,7 +242,7 @@ export default function ResearchPanel({ mission, missions = [], records = [], re
         {result && !analysis && <div className="research-wait"><strong>{trEn("Bu seçimde gösterilecek ölçüm yok", "No observations to show for this selection")}</strong><p>{isEnglish() ? `The selected missions contain no usable “${PARAMS[result.form.parameter].label}” observation. Choose another value above, or another mission.` : `Seçilen görevlerde kullanılabilir “${PARAMS[result.form.parameter].label}” ölçümü bulunamadı. Üstten başka bir değer veya başka bir görev seçin.`}</p><Exclusions counts={result.timeline.excluded} /></div>}
         {analysis && <div className="research-result" role="group" aria-label={trEn("Araştırma sonuçları", "Research results")} aria-busy={Boolean(busy)}>
           <div className="research-visual">
-            {view === "2d" ? <SliceMap result={result} depth={selectedDepth} model={model} uncertainty={uncertainty} maxStd={maxStd} /> : <Suspense fallback={<p className="research-wait" role="status">{trEn("3D görünüm yükleniyor…", "Loading the 3D view…")}</p>}><ResearchTwin observations={analysis.observations || []} predictions={analysis.predictions || []} parameter={analysis.parameter} model={model} uncertainty={uncertainty} maxStd={maxStd} theme={theme} /></Suspense>}
+            {view === "2d" ? <SliceMap result={result} depth={selectedDepth} model={model} uncertainty={uncertainty} maxStd={maxStd} range={range} /> : <Suspense fallback={<p className="research-wait" role="status">{trEn("3D görünüm yükleniyor…", "Loading the 3D view…")}</p>}><ResearchTwin observations={analysis.observations || []} predictions={analysis.predictions || []} parameter={analysis.parameter} model={model} uncertainty={uncertainty} maxStd={maxStd} range={range} theme={theme} /></Suspense>}
           </div>
           <aside className="research-now" aria-label={trEn("Gösterilen dönem", "Period shown")}>
             <div>
@@ -255,14 +258,15 @@ export default function ResearchPanel({ mission, missions = [], records = [], re
               <ColorScale
                 title={uncertainty ? trEn("Model belirsizliği (GP σ), bu döneme göre", "Model uncertainty (GP σ), for this period") : palette.label}
                 unit={palette.unit}
-                min={uncertainty ? 0 : palette.min}
-                max={uncertainty ? maxStd : palette.max}
+                min={uncertainty ? 0 : range ? range[0] : palette.min}
+                max={uncertainty ? maxStd : range ? range[1] : palette.max}
                 colors={legendStops(analysis.parameter)}
               />
+              {range && <p className="warning-text">{trEn("Renkler yalnız bu dönem içindir; başka dönemle karşılaştırmayın.", "Colours apply to this period only; do not compare them with another period.")}</p>}
               <p>● {trEn("Ölçüm", "Observation")}<br />▧ {uncertainty ? trEn("GP standart sapması", "GP standard deviation") : model === "gp" ? trEn("GP model tahmini", "GP model estimate") : trEn("IDW tahmini", "IDW estimate")}</p>
             </div>
           </aside>
-          <Timeline frames={frames} period={result.form.period} parameter={analysis.parameter} selected={pending ?? result.frameIndex} waiting={Boolean(busy)} onSelect={chooseFrame} playing={playing} onPlay={togglePlay} />
+          <Timeline frames={frames} period={result.form.period} parameter={analysis.parameter} swatches={!range} selected={pending ?? result.frameIndex} waiting={Boolean(busy)} onSelect={chooseFrame} playing={playing} onPlay={togglePlay} />
           <div className="research-scope">
             <p><b>{analysis.source === "simulated" ? trEn("Sentetik veri.", "Synthetic data.") : trEn("Cihaz verisi.", "Device data.")}</b> {count(result.missionIds.length, "görev", "mission")}, {count(frames.length, "dönem", "period")}, {count(frames.reduce((sum, item) => sum + item.count, 0), "ölçüm", "observation")}.{excluded > 0 && (isEnglish() ? ` ${excluded} records are outside this selection.` : ` ${excluded} kayıt bu seçimin dışında kaldı.`)} {trEn("Her dönem yalnız kendi ölçümleriyle hesaplanır; aradaki boş tarihler doldurulmaz.", "Each period is calculated from its own observations only; gaps between dates are not filled.")}</p>
             {changed && <p className="warning-text" role="status">{trEn("Ayarlar veya görev listesi değişti. Görünümü güncellemek için yeniden hesaplayın.", "The settings or the mission list changed. Recalculate to update the view.")}</p>}

@@ -2,6 +2,7 @@ import { trEn, isEnglish, decimal } from "./language.js";
 import React, { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { wheelScrollsPage } from "./pageScroll.js";
 import {
   STATIONS,
   PARAMS,
@@ -72,6 +73,7 @@ export default function Twin({
       camera = new THREE.PerspectiveCamera(42, 1, 0.1, 400);
     camera.position.set(64, 60, 78);
     const controls = new OrbitControls(camera, renderer.domElement);
+    const releaseWheel = wheelScrollsPage(el);
     controls.target.set(0, -6, 0);
     controls.enableDamping = true;
     controls.minDistance = 28;
@@ -541,6 +543,7 @@ export default function Twin({
     return () => {
       cancelAnimationFrame(raf);
       resize.disconnect();
+      releaseWheel();
       controls.dispose();
       renderer.domElement.removeEventListener("pointerdown", pointerdown);
       renderer.domElement.removeEventListener("click", click);
