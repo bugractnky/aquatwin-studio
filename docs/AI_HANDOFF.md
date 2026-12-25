@@ -90,7 +90,7 @@ API: backend/send_sample.py veya gelecekte cihaz adaptörü
 - `measured_at` ölçüm zamanıdır; `received_at` sunucunun alım zamanıdır. Depolamada UTC, arayüzde açıkça etiketlenmiş yerel zaman kullanılır.
 - `target_depth_m` ve `actual_depth_m` farklıdır; kablo uzunluğu ve gölet taban derinliği de bunlardan ayrıdır. Hedefe bakarak gerçekleşen derinliği üretme.
 - Parametreler isteğe bağlıdır; pakette en az biri bulunur. Olmayan sensör sıfır veya sentetik değerle doldurulmaz.
-- Birimler: `temp=degC`, `ph=1`, `do=mg/L`, `ec=uS/cm`, `turb=NTU`. Görüntü birimleri API kodlarından farklı yazılabilir; sayısal dönüşüm açık olmalıdır.
+- Birimler: `temp=degC`, `ph=1`, `do=mg/L`, `ec=uS/cm`. Görüntü birimleri API kodlarından farklı yazılabilir; sayısal dönüşüm açık olmalıdır.
 - Kalite API'de `unreviewed`, `valid`, `unstable`, `invalid`. UI adaptörü `valid` → `ok` çevirir. Yeni geliştirme bu eşlemeyi bozmasın.
 - Kabul edilmiş kayıt anahtarı görev + istasyon + derinliği içerir. Yine de IDW çağrısına farklı görevleri karıştırmadan, açık bir görev/zaman seçimiyle veri verilir.
 

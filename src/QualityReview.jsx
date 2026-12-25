@@ -2,7 +2,7 @@ import { trEn, isEnglish, decimal } from "./language.js";
 import React, { useEffect, useState } from "react";
 import { planningRequest } from "./planning.js";
 import { PARAMS } from "./model.js";
-import { localTime } from "./api.js";
+import { localTime, supportedParameters } from "./api.js";
 import { Badge, Saved } from "./components.jsx";
 
 const STABILITY_LABELS = {
@@ -53,7 +53,7 @@ export default function QualityReview({ record, operator }) {
         setReviewer(quality.review?.recorded_by || "");
         setRows(
           Object.fromEntries(
-            Object.keys(record.packet.parameters).map((key) => {
+            supportedParameters(record.packet).map((key) => {
               const old = quality.review?.parameters[key];
               return [
                 key,
@@ -331,7 +331,7 @@ export default function QualityReview({ record, operator }) {
 }
 
 function CalibrationForm({ record, csrf, onSaved }) {
-  const [param, setParam] = useState(Object.keys(record.packet.parameters)[0]);
+  const [param, setParam] = useState(supportedParameters(record.packet)[0]);
   const [id, setId] = useState(() => crypto.randomUUID());
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -397,7 +397,7 @@ function CalibrationForm({ record, csrf, onSaved }) {
                 setId(crypto.randomUUID());
               }}
             >
-              {Object.keys(record.packet.parameters).map((p) => (
+              {supportedParameters(record.packet).map((p) => (
                 <option key={p} value={p}>
                   {PARAMS[p].label}
                 </option>

@@ -1,7 +1,10 @@
 import { trEn, isEnglish, decimal } from "./language.js";
 import { serverFetch } from "./serverMessages.js";
 // Boundary between the versioned API contract and the existing chart/table model.
-const UNITS = { temp: "degC", ph: "1", do: "mg/L", ec: "uS/cm", turb: "NTU" };
+const UNITS = { temp: "degC", ph: "1", do: "mg/L", ec: "uS/cm" };
+// Older stored records can hold parameters that are no longer supported; screens skip them.
+export const supportedParameters = (packet) =>
+  Object.keys(packet.parameters).filter((key) => Object.hasOwn(UNITS, key));
 export const QUALITY_LABELS = {
   get ok() { return trEn("Geçerli", "Valid"); },
   get unstable() { return trEn("Kararsız", "Unstable"); },

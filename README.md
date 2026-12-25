@@ -159,7 +159,6 @@ Operatör girişi için backend'de `AQUATWIN_OPERATOR_PASSWORD` gerekir; cihaz t
 | pH | `ph` | Birimsiz |
 | Çözünmüş oksijen | `do` | mg/L |
 | Elektriksel iletkenlik | `ec` | µS/cm |
-| Bulanıklık | `turb` | NTU |
 | Örnekleme derinliği | `depth` | m |
 
 Her kayıt ayrıca görev/istasyon kimliğini, zamanı, yerel konumu, örnek sayısını, kalite durumunu ve sensör metaverisini taşır. Arayüz saatleri **Türkiye saatiyle**, CSV zamanları **ISO UTC** biçiminde gösterilir. Ondalık ayırıcı ekranda dile uyar (Türkçe virgül, İngilizce nokta); form alanlarında ve CSV'de nokta kullanılır.

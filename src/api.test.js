@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { analysisDefaults, formatReading, localTime, parameterSummary, sceneRecords, toDisplayRecord } from "./api.js";
+import { analysisDefaults, formatReading, localTime, parameterSummary, sceneRecords, supportedParameters, toDisplayRecord } from "./api.js";
 import { percent, setLanguage } from "./language.js";
 import { recordNote } from "./serverMessages.js";
 import { accepted } from "./model.js";
@@ -120,4 +120,12 @@ test("percentages and Türkiye time follow the chosen language", () => {
 test("only the project's own sample notes are translated", () => {
   assert.equal(recordNote("Synthetic replay"), "Sentetik görev kaydı");
   assert.equal(recordNote("Probe touched mud"), "Probe touched mud");
+});
+test("stored parameters that are no longer supported are skipped", () => {
+  const old = {
+    ...packet,
+    parameters: { ...packet.parameters, turb: { value: 5, unit: "NTU", sensor_id: "n" } },
+  };
+  assert.deepEqual(supportedParameters(old), ["temp"]);
+  assert.equal("turb" in toDisplayRecord(old), false);
 });

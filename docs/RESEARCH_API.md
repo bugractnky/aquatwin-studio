@@ -4,7 +4,7 @@
 
 ## Açık veri ve koordinat seçimi
 
-Ortak alanlar: 1–24 farklı `mission_ids` (UUID), `parameter` (`temp/ph/do/ec/turb`), `reference_id`, isteğe bağlı dahilî UTC `start/end`, isteğe bağlı `origin: {latitude,longitude}`. Seçilen bütün görevler mevcut ve aynı `source` türünde olmalıdır; cihaz ile sentetik görev birleşimi 422 olur. Bilinmeyen görev 404, aşılmış kaynak sınırı 413, geçersiz ayar/sayısal sonuç 422 döner.
+Ortak alanlar: 1–24 farklı `mission_ids` (UUID), `parameter` (`temp/ph/do/ec`), `reference_id`, isteğe bağlı dahilî UTC `start/end`, isteğe bağlı `origin: {latitude,longitude}`. Seçilen bütün görevler mevcut ve aynı `source` türünde olmalıdır; cihaz ile sentetik görev birleşimi 422 olur. Bilinmeyen görev 404, aşılmış kaynak sınırı 413, geçersiz ayar/sayısal sonuç 422 döner.
 
 Seçim sırası: zaman penceresi → **görev + istasyon + hedef derinliğin son denemesi** (`measured_at`, UUID tie-break) → parametre → son parametre review'ı (yoksa ilk ingest kalite beyanı) `valid` → aynı açık koordinat referansı. Son deneme geçersizse eski geçerli kayıt diriltilmez. Farklı görevlerin kayıtları ancak kullanıcı UUID'lerini birlikte seçerse birleştirilir. Ham ölçüm ve gerçek derinlik korunur; tahminler ölçüm tablosuna yazılmaz.
 
