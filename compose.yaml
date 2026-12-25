@@ -6,7 +6,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in backend/.env}
       POSTGRES_DB: aquatwin
     ports:
-      - "127.0.0.1:54329:5432"
+      - "127.0.0.1:${AQUATWIN_DB_PORT:-54329}:5432"
     volumes:
       - aquatwin_pg:/var/lib/postgresql/data
     healthcheck:
